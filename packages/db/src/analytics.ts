@@ -1,6 +1,6 @@
 import { asc } from "drizzle-orm";
 import { weeklyNewTarget } from "@lcc/scheduler";
-import { addDays, effectiveDuration, isIndependentOutcome, isSuccessOutcome, startOfWeek, toLocalDate, type LocalDate } from "@lcc/shared";
+import { addDays, effectiveDuration, isIndependentOutcome, isSuccessOutcome, startOfWeek, toLocalDate, weekdayOf, type LocalDate } from "@lcc/shared";
 import type { Db } from "./client";
 import { getAppSettings } from "./meta";
 import { getActivePlan } from "./plans";
@@ -90,6 +90,16 @@ export function getAnalytics(db: Db, opts: { groupBy?: "pattern" | "tag"; weeks?
     const done = assigned.filter((a) => a.status === "completed").length;
     const newDone = allAssign.filter((a) => a.type === "new" && a.status === "completed" && wk(a.completedDate) === w).length;
     const newTarget = plan && addDays(w, 6) >= plan.startDate ? weeklyNewTarget(plan.settings, w, plan.startDate) : null;
+    // Time budget (current settings, from the plan start): the week's planned minutes.
+    const tb = plan?.settings.timeBudget;
+    let budgetMinutes: number | null = null;
+    if (plan && tb && addDays(w, 6) >= plan.startDate) {
+      budgetMinutes = 0;
+      for (let i = 0; i < 7; i++) {
+        const d = addDays(w, i);
+        if (d >= plan.startDate) budgetMinutes += tb.minutesPerWeekday[weekdayOf(d)] ?? 0;
+      }
+    }
     const firstAcceptedDur = firsts
       .filter((s) => s.firstAcceptedAt)
       .map((s) => s.firstAcceptedAt! - s.startedAt - s.pausedMs)
@@ -107,6 +117,7 @@ export function getAnalytics(db: Db, opts: { groupBy?: "pattern" | "tag"; weeks?
       completed: done,
       newDone,
       newTarget,
+      budgetMinutes,
     };
   });
 
@@ -176,7 +187,7 @@ export function getAnalytics(db: Db, opts: { groupBy?: "pattern" | "tag"; weeks?
     }))
     .sort((a, b) => b.problems - a.problems);
 
-  return { today, unique, sessionLevel, masteryCounts, weekly, snapshots, topics: topicRows, groupBy };
+  return { today, unique, sessionLevel, masteryCounts, weekly, snapshots, topics: topicRows, groupBy, budgetOn: !!plan?.settings.timeBudget };
 }
 
 /** Per-problem performance series for the detail page charts. */

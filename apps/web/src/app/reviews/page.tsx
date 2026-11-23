@@ -13,7 +13,7 @@ export const metadata = { title: "Review queue" };
 export default function ReviewsPage() {
   const q = getReviewQueue(db());
   const showPatterns = getAppSettings(db()).showPatterns;
-  const notScheduled = q.dueNow.filter((r) => !r.openAssignment).length;
+  const notScheduled = q.pullableNow.length;
   return (
     <div className="space-y-6">
       <PageHeader
@@ -22,7 +22,7 @@ export default function ReviewsPage() {
         actions={<PullMore available={notScheduled} />}
       />
       <Card>
-        <CardHeader title={`Due now (${q.dueNow.length})`} description={`${notScheduled} not yet on today's list. Today's list is capped — pull more if you have time.`} />
+        <CardHeader title={`Due now (${q.dueNow.length})`} description={`${notScheduled} not yet on today's list. Today's list is limited — pull more if you have time.`} />
         {q.dueNow.length ? (
           <ul className="divide-y divide-border">
             {q.dueNow.map((r) => (
@@ -45,6 +45,7 @@ export default function ReviewsPage() {
                     <span>· interval {r.due.intervalDays}d</span>
                     {r.due.lapses ? <span>· {r.due.lapses} lapse(s)</span> : null}
                     {r.openAssignment ? <Badge tone="accent">On list: {ASSIGNMENT_TYPE_LABEL[r.openAssignment.type]}</Badge> : null}
+                    {!r.openAssignment && r.waitsForWeekend ? <Badge tone="outline">Covered by this week&apos;s review day</Badge> : null}
                   </div>
                 </div>
                 <OutcomeBadge o={r.due.lastOutcome} />

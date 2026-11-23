@@ -67,7 +67,14 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
         </Card>
 
         <Card>
-          <CardHeader title="Next 14 days" description="Projection — new questions are only assigned on the day itself. Busy day ahead? Make it light or skip it." />
+          <CardHeader
+            title="Next 14 days"
+            description={
+              upcoming.budgetOn
+                ? "Time budget on: how many new questions a day gets depends on the reviews due that day, so only each day's minutes and maximum are shown. Busy day ahead? Give it fewer minutes or skip it."
+                : "Projection — new questions are only assigned on the day itself. Busy day ahead? Make it light or skip it."
+            }
+          />
           <ul className="divide-y divide-border text-xs">
             {upcoming.days.map((day) => (
               <li key={day.date} className="px-4 py-2.5">
@@ -76,6 +83,8 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
                   <span className="flex gap-1">
                     {day.skipped ? <Badge tone="outline">Skipped</Badge> : null}
                     {day.lightNew != null ? <Badge tone="outline">Light</Badge> : null}
+                    {day.budget ? <Badge tone={day.budget.lightMinutes != null ? "outline" : "neutral"}>{day.budget.lightMinutes != null ? `Light · ${day.budget.minutes} min` : `${day.budget.minutes} min`}</Badge> : null}
+                    {day.budget && day.budget.ceiling > 0 ? <Badge tone="accent">up to {day.budget.ceiling} new</Badge> : null}
                     {day.newProblems.length ? <Badge tone="accent">{day.newProblems.length} new</Badge> : null}
                     {day.mandatoryReviews ? <Badge tone="neutral">≤{day.mandatoryReviews} mandatory</Badge> : null}
                     {day.srsDue ? <Badge tone="neutral">{day.srsDue} SRS due</Badge> : null}
@@ -83,9 +92,17 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
                 </div>
                 {day.newProblems.length ? <div className="mt-1 truncate text-muted">{day.newProblems.map((p) => p.title).join(" · ")}</div> : null}
                 {day.lightNew != null && day.srsDue ? <div className="mt-1 text-subtle">Reviews aren&apos;t picked on a light day; they stay due.</div> : null}
-                {plan.status === "active" && !day.reviewDay && day.quota > 0 ? (
+                {day.inactiveLight ? <div className="mt-1 text-subtle">A light day set {upcoming.budgetOn ? "by count" : "in minutes"} is kept but does nothing while the time budget is {upcoming.budgetOn ? "on" : "off"}.</div> : null}
+                {plan.status === "active" && !day.reviewDay && ((day.budget ? day.budget.base > 0 : day.quota > 0) || day.skipped || day.lightNew != null || day.budget?.lightMinutes != null) ? (
                   <div className="mt-1.5 flex justify-end">
-                    <DayModeControls planId={plan.id} date={day.date} mode={day.skipped ? "skip" : day.lightNew != null ? "light" : "normal"} lightNew={day.lightNew} quota={day.quota} />
+                    <DayModeControls
+                      planId={plan.id}
+                      date={day.date}
+                      mode={day.skipped ? "skip" : day.lightNew != null || day.budget?.lightMinutes != null ? "light" : "normal"}
+                      lightNew={day.lightNew}
+                      quota={day.quota}
+                      budget={day.budget ? { base: day.budget.base, lightMinutes: day.budget.lightMinutes } : null}
+                    />
                   </div>
                 ) : null}
                 {upcoming.future
@@ -151,6 +168,9 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
           <li>Unfinished new questions carry over. With the recommended policy, carried-over questions (and questions rescheduled onto a day) take that day&apos;s slots, so the list never grows past one day&apos;s quota. Skipping a question returns it to the queue and leaves the week one short.</li>
           <li>Skipping a day returns that day&apos;s unstarted new questions to the queue — nothing is lost.</li>
           <li>Mandatory reviews cover the questions you completed earlier in the same week. If you miss Saturday, Sunday includes Saturday&apos;s share.</li>
+          <li>
+            With the daily time budget on, each day is filled by estimated minutes: mandatory reviews first (always), then due spaced-repetition reviews, then new questions with the time left, at least your minimum of new questions on a normal day. Estimates come from your own timed sessions: your median first attempt for a new question, and your median review after a similar result for a review. &quot;I have more time&quot; on the dashboard adds what fits in the minutes you pick.
+          </li>
           <li>Spaced-repetition reviews are picked daily (capped), weakest and most overdue first. Unfinished picks expire at midnight and are re-ranked — the review stays due. Questions in this week&apos;s cohort wait for the mandatory review instead of getting an extra one.</li>
           <li>A problem never gets two open tasks at once. Problems already practiced (e.g. from an earlier list) don&apos;t consume new-question quota in later lists unless you choose &quot;Practice as new&quot;.</li>
         </ul>

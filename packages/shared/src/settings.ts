@@ -10,6 +10,19 @@ export const reviewDaySchema = z.object({
   quota: z.number().int().min(0).max(200).nullable(),
 });
 
+/**
+ * Daily time budget: each day is filled with mandatory reviews, then due reviews, then new
+ * questions, priced with estimated minutes. `newPerWeekday` stays the most new questions a day
+ * can get; the review caps are not used while it is on.
+ */
+export const timeBudgetSchema = z.object({
+  /** Minutes per JS weekday (0 = Sunday). 0 = nothing picked automatically besides mandatory reviews. */
+  minutesPerWeekday: z.array(z.number().int().min(0).max(600)).length(7),
+  /** New questions placed on a normal study day even when reviews fill the budget. */
+  minNewPerDay: z.number().int().min(0).max(10),
+});
+export type TimeBudget = z.infer<typeof timeBudgetSchema>;
+
 export const planSettingsSchema = z.object({
   /** Ordered study-list slugs. The queue is built in this order, de-duplicated by problem. */
   listSlugs: z.array(z.string()).min(1),
@@ -29,8 +42,24 @@ export const planSettingsSchema = z.object({
   carryOverReducesNew: z.boolean(),
   /** "skip": problems you already practiced (e.g. from an earlier list) don't consume new-question quota. */
   overlapPolicy: z.enum(["skip_practiced", "include_all"]),
+  /** Daily time budget. null = off: the plan works by counts (quotas and review caps) only. */
+  timeBudget: timeBudgetSchema.nullable().default(null),
 });
 export type PlanSettings = z.infer<typeof planSettingsSchema>;
+
+/** Suggested values when the budget is first switched on: 90 minutes on weekdays, 2 hours at weekends. */
+export const DEFAULT_TIME_BUDGET: TimeBudget = { minutesPerWeekday: [120, 90, 90, 90, 90, 90, 120], minNewPerDay: 1 };
+
+/**
+ * For partial updates (create/update actions). Unlike `planSettingsSchema.partial()`, an omitted
+ * `timeBudget` stays omitted: zod materializes `.default(null)` even inside optional fields, which
+ * would turn an enabled budget off on any unrelated save (e.g. a rename).
+ */
+export const planSettingsPatchSchema = planSettingsSchema
+  .omit({ timeBudget: true })
+  .partial()
+  .extend({ timeBudget: timeBudgetSchema.nullable().optional() });
+export type PlanSettingsPatch = z.infer<typeof planSettingsPatchSchema>;
 
 export const DEFAULT_PLAN_SETTINGS: PlanSettings = {
   listSlugs: [], // filled in from the imported lists when a plan is created
@@ -43,6 +72,7 @@ export const DEFAULT_PLAN_SETTINGS: PlanSettings = {
   srsReviewDayCap: 3,
   carryOverReducesNew: true,
   overlapPolicy: "skip_practiced",
+  timeBudget: null,
 };
 
 /** Spaced-repetition configuration (global, not per plan). */

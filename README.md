@@ -90,6 +90,8 @@ Click **Create study plan**. Everything can be changed later under *Study plan*.
 | Sun | Mandatory review of the rest of the cohort |
 | Daily | Up to 5 spaced-repetition reviews (3 on review days) |
 
+Prefer to plan by time? Turn on the **daily time budget** (e.g. 90 minutes on weekdays, 2 hours at weekends): each day is filled by estimated minutes from your own timed sessions, reviews first, with new questions in the time left. See [docs/SCHEDULING.md](docs/SCHEDULING.md#daily-time-budget-optional).
+
 ### Install the Chrome extension
 
 ```bash
@@ -194,6 +196,7 @@ Then click reload on the extension's card in `chrome://extensions` and refresh y
 - Weekly allocation (5×5 new, 12 + 13 weekend review); a skipped Saturday is caught up on Sunday.
 - Missed days and carry-over without runaway catch-up; skip-day keeps your place; paused plans; time-zone boundaries.
 - Weekly target: "Do more today" lightens the next study day (and makes up a missed day first), "Today, as new" counts the same way, rescheduled questions take a slot, light and skipped days ahead, reviews done up to 2 days early.
+- Daily time budget: reviews first, new questions in the time left, the minimum of new questions (including after skip and un-skip), time already spent today, 0-minute and light days in minutes, "I have more time", estimates from timed history, and an unrelated settings save keeping the budget on.
 - List import (links, slugs and study-plan JSON) and overlapping lists: there's one record per problem, and already-practiced overlaps don't consume new-question quota.
 - Duplicate-review prevention and SRS intervals and growth.
 - Session lifecycle; history is preserved across repeat attempts.

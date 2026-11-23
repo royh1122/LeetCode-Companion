@@ -8,7 +8,7 @@ import {
   VERDICTS,
   appSettingsSchema,
   isLocalDate,
-  planSettingsSchema,
+  planSettingsPatchSchema,
   problemUrl,
   reflectionSchema,
   toLocalDate,
@@ -258,6 +258,10 @@ export async function pullEarlyReviewsAction(n: number) {
 export async function doMoreTodayAction(n: number) {
   return wrap(() => core.doMoreToday(db(), z.number().int().min(1).max(50).parse(n)));
 }
+/** Time budget: "I have N more minutes" — adds the reviews and new questions that fit. */
+export async function doMoreMinutesAction(minutes: number) {
+  return wrap(() => core.doMoreMinutes(db(), z.number().int().min(1).max(600).parse(minutes)));
+}
 
 // ---- Lists ----
 /** Import (or replace) a study list from pasted links, slugs or study-plan JSON. History is never touched. */
@@ -279,14 +283,13 @@ export async function importBuiltInListAction(slug: string) {
 // ---- Plan ----
 export async function createPlanAction(input: { name?: string; startDate: string; timeZone?: string; settings?: unknown }) {
   return wrap(() => {
-    const settings = input.settings ? planSettingsSchema.partial().parse(input.settings) : undefined;
+    const settings = input.settings ? planSettingsPatchSchema.parse(input.settings) : undefined;
     return core.createPlan(db(), { name: input.name, startDate: date.parse(input.startDate), timeZone: input.timeZone, settings }).id;
   });
 }
 export async function updatePlanAction(planId: number, patch: unknown) {
   return wrap(() => {
-    const p = planSettingsSchema
-      .partial()
+    const p = planSettingsPatchSchema
       .extend({ name: z.string().min(1).max(100).optional(), startDate: date.optional() })
       .parse(patch);
     core.updatePlanSettings(db(), planId, p);
@@ -302,8 +305,9 @@ const dayModeSchema = z.discriminatedUnion("mode", [
   z.object({ mode: z.literal("normal") }),
   z.object({ mode: z.literal("skip") }),
   z.object({ mode: z.literal("light"), newQuota: z.number().int().min(0).max(50) }),
+  z.object({ mode: z.literal("light_minutes"), minutes: z.number().int().min(0).max(600) }),
 ]);
-/** Plan a future day: normal, skipped, or light (fewer new questions, no automatic reviews). */
+/** Plan a future day: normal, skipped, or light (fewer new questions, or fewer minutes with the time budget). */
 export async function setDayModeAction(planId: number, day: string, mode: unknown) {
   return wrap(() => core.setDayMode(db(), z.number().int().parse(planId), date.parse(day), dayModeSchema.parse(mode)));
 }

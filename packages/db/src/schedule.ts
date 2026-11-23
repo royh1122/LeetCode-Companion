@@ -10,7 +10,10 @@ import {
   studyWeekNumber,
   weeklyNewTarget,
   type DayAdjustments,
+  type DayBudget,
   type DueReview,
+  type Estimate,
+  type Estimator,
 } from "@lcc/scheduler";
 import {
   addDays,
@@ -23,7 +26,8 @@ import {
 } from "@lcc/shared";
 import type { Db } from "./client";
 import { bumpRevision, getAppSettings } from "./meta";
-import { getActivePlan, getLightDays, getSkipDates, pendingQueue, practicedProblemIds, type ParsedPlan } from "./plans";
+import { loadEstimator, newBookedOn, openTasksThrough, usedMinutesToday } from "./estimates";
+import { dayBudgetMinutes, getActivePlan, getInactiveLightDays, getLightDays, getLightMinutes, getSkipDates, pendingQueue, practicedProblemIds, type ParsedPlan } from "./plans";
 import { emptyStats, getProblemStats } from "./problems";
 import { assignments, dailySnapshots, planDays, planQueue, planSkips, problems, reviewState, type Assignment, type Problem } from "./schema";
 import { DomainError, listOpenSessions } from "./sessions";
@@ -87,7 +91,7 @@ function weekNewCounts(db: Db, planId: number, today: LocalDate) {
 }
 
 function dayAdjustments(db: Db, plan: ParsedPlan): DayAdjustments {
-  return { startDate: plan.startDate, skipDates: getSkipDates(db, plan.id), lightDays: getLightDays(db, plan.id) };
+  return { startDate: plan.startDate, skipDates: getSkipDates(db, plan.id), lightDays: getLightDays(db, plan.id, plan) };
 }
 
 /** Problems that already got a weekend review for the week starting `weekStart` (any status). */
@@ -118,6 +122,24 @@ function weekCohort(db: Db, today: LocalDate, opts: { inclusive?: boolean } = {}
     .orderBy(asc(assignments.completedAt))
     .all()
     .map((r) => ({ problemId: r.problemId, completedDate: r.completedDate! }));
+}
+
+/** Today's time-budget inputs for `planDay` (the plan has a time budget). */
+function dayBudgetFor(db: Db, plan: ParsedPlan, today: LocalDate, timeZone: string, weekAssigned: number): DayBudget {
+  const tb = plan.settings.timeBudget!;
+  const est = loadEstimator(db);
+  const light = getLightMinutes(db, plan).get(today);
+  const base = dayBudgetMinutes(plan, today) ?? 0;
+  return {
+    // A light day never exceeds the day's own budget (the budget may have been lowered since).
+    minutes: light == null ? base : Math.min(light, base),
+    light: light != null,
+    minNew: tb.minNewPerDay,
+    usedMinutes: usedMinutesToday(db, today, timeZone, est).total,
+    newBookedToday: newBookedOn(db, plan.id, today),
+    weekRemaining: Math.max(0, weeklyNewTarget(plan.settings, today, plan.startDate) - weekAssigned),
+    cost: (pid) => est.forProblem(pid).minutes,
+  };
 }
 
 /**
@@ -165,6 +187,8 @@ export function ensureSchedule(db: Db, now = Date.now()): { changed: boolean; to
       dueReviews: dueReviewsAsOf(tx, today),
       week: { cumShare: cumulativeNewShare(plan.settings, today, adj), assignedBefore: counts.before, ownToday: counts.ownToday },
       lightNewQuota: adj.lightDays!.get(today) ?? null,
+      // Only needed while a part of the day is still to allocate (mandatory reviews pick the same either way).
+      budget: plan.settings.timeBudget && !(day?.newAllocatedAt != null && day?.srsAllocatedAt != null) ? dayBudgetFor(tx, plan, today, settings.timeZone, counts.week) : undefined,
     });
 
     const ts = Date.now();
@@ -243,12 +267,31 @@ export interface TodayItem {
   carriedOver: boolean;
   daysOverdue: number;
   urgency: "mandatory" | "overdue" | "due" | null;
+  /** Estimated minutes for open work (time budget on), else null. */
+  estimate: Estimate | null;
+}
+
+/**
+ * Today's time against the budget: planned = estimates of open work, done = finished today,
+ * mandatory = estimates of open mandatory reviews (to explain an over-budget day). Null when off.
+ */
+export function getDayTime(db: Db, plan: ParsedPlan | null, today: LocalDate, timeZone: string, est?: Estimator) {
+  if (!plan?.settings.timeBudget) return null;
+  const e = est ?? loadEstimator(db);
+  const light = getLightMinutes(db, plan).get(today);
+  const base = dayBudgetMinutes(plan, today) ?? 0;
+  const used = usedMinutesToday(db, today, timeZone, e);
+  const mandatory = openTasksThrough(db, today)
+    .filter((a) => a.type === "weekend_review")
+    .reduce((acc, a) => acc + e.forProblem(a.problemId).minutes, 0);
+  return { minutes: light == null ? base : Math.min(light, base), light: light != null, planned: used.planned, done: used.done, mandatory };
 }
 
 export function getTodayView(db: Db, now = Date.now()) {
   const { today } = ensureSchedule(db, now);
   const settings = getAppSettings(db);
   const plan = getActivePlan(db);
+  const est = plan?.settings.timeBudget ? loadEstimator(db) : null;
   const rows = db
     .select({ a: assignments, p: problems })
     .from(assignments)
@@ -275,6 +318,7 @@ export function getTodayView(db: Db, now = Date.now()) {
       carriedOver: a.scheduledDate < today,
       daysOverdue: a.type === "srs_review" ? overdueDays : a.scheduledDate < today ? diffDays(a.scheduledDate, today) : 0,
       urgency: a.type === "weekend_review" ? "mandatory" : a.type === "srs_review" ? (overdueDays > 0 ? "overdue" : "due") : null,
+      estimate: est && (a.status === "pending" || a.status === "in_progress") ? est.forProblem(p.id) : null,
     };
   });
   const sections = {
@@ -323,7 +367,7 @@ export function getTodayView(db: Db, now = Date.now()) {
     weekNumber: plan ? studyWeekNumber(plan.startDate, today) : null,
     isReviewDay: plan ? isReviewDay(plan.settings, today) : false,
     isSkipped,
-    lightDay: plan ? (getLightDays(db, plan.id).get(today) ?? null) : null,
+    lightDay: plan ? (getLightDays(db, plan.id, plan).get(today) ?? null) : null,
     weekNew,
     notStartedYet: plan ? today < plan.startDate : false,
     sections,
@@ -338,6 +382,7 @@ export function getTodayView(db: Db, now = Date.now()) {
     backlog: { due: backlog, overdue },
     openSessions,
     interrupted,
+    time: getDayTime(db, plan, today, settings.timeZone, est ?? undefined),
   };
 }
 
@@ -480,10 +525,13 @@ export function getReviewQueue(db: Db, now = Date.now()) {
     .filter((d) => !openAssign.has(d.problemId))
     .filter((d) => !waits.has(d.problemId))
     .sort((a, b) => a.nextDueDate.localeCompare(b.nextDueDate) || srsPriority(b, today) - srsPriority(a, today) || a.problemId - b.problemId);
+  const dueNow = rank(due.filter((d) => d.nextDueDate <= today)).map((r) => ({ ...r, waitsForWeekend: waits.has(r.problem.id) }));
   return {
     today,
     earlyAvailable: early.map((d) => d.problemId),
-    dueNow: rank(due.filter((d) => d.nextDueDate <= today)),
+    dueNow,
+    /** Due now, not on a list, and not covered by this week's mandatory review: what "pull more" may add, ranked. */
+    pullableNow: dueNow.filter((r) => !r.openAssignment && !r.waitsForWeekend).map((r) => r.problem.id),
     upcoming: due
       .filter((d) => d.nextDueDate > today)
       .sort((a, b) => a.nextDueDate.localeCompare(b.nextDueDate))
@@ -502,7 +550,7 @@ export const EARLY_REVIEW_DAYS = 2;
 export function pullMoreReviews(db: Db, n: number, now = Date.now(), opts: { early?: boolean } = {}) {
   const q = getReviewQueue(db, now);
   const plan = getActivePlan(db);
-  const picks = (opts.early ? q.earlyAvailable : q.dueNow.filter((r) => !r.openAssignment).map((r) => r.problem.id)).slice(0, Math.max(0, n));
+  const picks = (opts.early ? q.earlyAvailable : q.pullableNow).slice(0, Math.max(0, n));
   db.transaction((tx) => {
     let pos = nextPosition(tx, q.today, "srs_review");
     for (const pid of picks) {
@@ -616,6 +664,8 @@ export function doMoreToday(db: Db, n: number, now = Date.now()) {
   if (plan?.status !== "active") throw new DomainError("no_plan", "No active plan");
   const today = todayFor(db, now);
   if (today < plan.startDate) throw new DomainError("not_started", "Your plan hasn't started yet");
+  // A dashboard left open from before the time budget was turned on must not add by count.
+  if (plan.settings.timeBudget) throw new DomainError("budget_on", "The daily time budget is on: reload and use “I have more time”.");
   ensureSchedule(db, now);
   return db.transaction((tx) => {
     const { remaining } = getWeekNewStatus(tx, plan, today);
@@ -653,6 +703,77 @@ export function doMoreToday(db: Db, n: number, now = Date.now()) {
   });
 }
 
+/**
+ * "Do more today" under the time budget: "I have N more minutes". Adds what fits, in the same
+ * order as the day: due reviews not on a list (ranked, not covered by this week's review day),
+ * then new questions from the queue (within the week's target, queue order). Fit-only: nothing
+ * is added past the minutes given.
+ */
+export function doMoreMinutes(db: Db, minutes: number, now = Date.now()) {
+  const plan = getActivePlan(db);
+  if (plan?.status !== "active") throw new DomainError("no_plan", "No active plan");
+  if (!plan.settings.timeBudget) throw new DomainError("no_budget", "The daily time budget is off.");
+  const today = todayFor(db, now);
+  if (today < plan.startDate) throw new DomainError("not_started", "Your plan hasn't started yet");
+  ensureSchedule(db, now);
+  return db.transaction((tx) => {
+    // Re-read inside the transaction: the plan must be the one the picks are checked against.
+    const current = getActivePlan(tx);
+    if (current?.id !== plan.id || current.status !== "active" || !current.settings.timeBudget) throw new DomainError("plan_changed", "The plan changed: reload and try again.");
+    const est = loadEstimator(tx);
+    let left = Math.max(0, Math.floor(minutes));
+    const reviews: number[] = [];
+    for (const pid of getReviewQueue(tx, now).pullableNow) {
+      const c = est.forProblem(pid).minutes;
+      if (c > left) continue;
+      reviews.push(pid);
+      left -= c;
+    }
+    const open = new Set(
+      tx
+        .select({ pid: assignments.problemId })
+        .from(assignments)
+        .where(inArray(assignments.status, ["pending", "in_progress"]))
+        .all()
+        .map((r) => r.pid),
+    );
+    for (const pid of reviews) open.add(pid);
+    const practiced = practicedProblemIds(tx);
+    const remaining = getWeekNewStatus(tx, current, today).remaining;
+    const picks: number[] = [];
+    let queueChanged = false;
+    const ts = Date.now();
+    for (const q of pendingQueue(tx, plan.id)) {
+      if (picks.length >= remaining) break;
+      if (open.has(q.problemId)) continue;
+      if (!q.force && current.settings.overlapPolicy === "skip_practiced" && practiced.has(q.problemId)) {
+        tx.update(planQueue).set({ status: "skipped_practiced", updatedAt: ts }).where(and(eq(planQueue.planId, plan.id), eq(planQueue.problemId, q.problemId))).run();
+        queueChanged = true;
+        continue;
+      }
+      const c = est.forProblem(q.problemId).minutes;
+      if (c > left) break; // keep queue order
+      picks.push(q.problemId);
+      left -= c;
+    }
+    let rpos = nextPosition(tx, today, "srs_review");
+    for (const pid of reviews) {
+      tx.insert(assignments)
+        .values({ planId: plan.id, problemId: pid, type: "srs_review", scheduledDate: today, originalDate: today, position: rpos++, note: "Added with Do more" })
+        .run();
+    }
+    let pos = nextPosition(tx, today, "new");
+    for (const pid of picks) {
+      tx.insert(assignments)
+        .values({ planId: plan.id, problemId: pid, type: "new", scheduledDate: today, originalDate: today, cohortWeek: startOfWeek(today), position: pos++, note: "Worked ahead" })
+        .run();
+      tx.update(planQueue).set({ status: "assigned", updatedAt: ts }).where(and(eq(planQueue.planId, plan.id), eq(planQueue.problemId, pid))).run();
+    }
+    if (reviews.length || picks.length || queueChanged) bumpRevision(tx);
+    return { reviews: reviews.length, newQuestions: picks.length, minutes: Math.max(0, Math.floor(minutes)) - left };
+  });
+}
+
 /** Upcoming days: persisted future assignments + a projection from the queue. */
 export function getUpcoming(db: Db, days = 14, now = Date.now()) {
   const settings = getAppSettings(db);
@@ -680,17 +801,35 @@ export function getUpcoming(db: Db, days = 14, now = Date.now()) {
   for (const r of db.select({ d: reviewState.nextDueDate }).from(reviewState).where(isNotNull(reviewState.nextDueDate)).all()) {
     if (r.d! > today) dueByDate.set(r.d!, (dueByDate.get(r.d!) ?? 0) + 1);
   }
+  // Time budget: the real number of new questions depends on the reviews due that day, so the
+  // calendar shows each day's ceiling instead of projected titles (no queue consumed across days).
+  const lightMinutes = getLightMinutes(db, plan);
+  const inactiveLight = getInactiveLightDays(db, plan);
+  const budgetOn = !!plan.settings.timeBudget;
   return {
     today,
     future,
-    days: fc.map((d) => ({
-      ...d,
-      newProblems: d.newProblemIds.map((id) => probs.get(id)!).filter(Boolean),
-      srsDue: dueByDate.get(d.date) ?? 0,
-      reviewDay: isReviewDay(plan.settings, d.date),
-      /** The day's normal new-question quota (light/skip only make sense when it's above 0). */
-      quota: plan.settings.newPerWeekday[weekdayOf(d.date)] ?? 0,
-    })),
+    budgetOn,
+    days: fc.map((d) => {
+      const quota = plan.settings.newPerWeekday[weekdayOf(d.date)] ?? 0;
+      const minutes = dayBudgetMinutes(plan, d.date);
+      const light = lightMinutes.get(d.date) ?? null;
+      const dayMinutes = minutes == null ? null : light == null ? minutes : Math.min(light, minutes);
+      return {
+        ...d,
+        newProblems: budgetOn ? [] : d.newProblemIds.map((id) => probs.get(id)!).filter(Boolean),
+        // Mandatory counts come from projected new picks, which budget mode doesn't project.
+        mandatoryReviews: budgetOn ? 0 : d.mandatoryReviews,
+        srsDue: dueByDate.get(d.date) ?? 0,
+        reviewDay: isReviewDay(plan.settings, d.date),
+        /** The day's normal new-question quota (light/skip only make sense when it's above 0). */
+        quota,
+        /** Time budget on: the day's minutes (light minutes if set) and the most new questions it can get. */
+        budget: dayMinutes == null ? null : { minutes: dayMinutes, base: minutes!, lightMinutes: light, ceiling: d.skipped || d.date < plan.startDate || dayMinutes <= 0 ? 0 : quota },
+        /** A light day of the other mode (count vs minutes) is kept but does nothing now. */
+        inactiveLight: inactiveLight.has(d.date),
+      };
+    }),
   };
 }
 

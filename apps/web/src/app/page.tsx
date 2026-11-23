@@ -7,7 +7,7 @@ import { CreatePlanForm } from "@/components/create-plan-form";
 import { ImportListForm } from "@/components/import-list-form";
 import { PatternsToggle } from "@/components/patterns-toggle";
 import { QuestionRow } from "@/components/question-row";
-import { DoMoreToday, SkipTodayButton } from "@/components/plan-controls";
+import { DoMoreMinutes, DoMoreToday, SkipTodayButton } from "@/components/plan-controls";
 import { Badge, Card, CardHeader, EmptyState, Progress, buttonVariants } from "@/components/ui";
 import { db } from "@/lib/server";
 import { relativeTime } from "@/lib/utils";
@@ -139,11 +139,24 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
             {v.plan.status === "paused" ? <Badge tone="warn">Paused</Badge> : null}
             {v.isSkipped ? <Badge tone="outline">Day skipped</Badge> : null}
             {v.lightDay != null ? <Badge tone="outline">Light day · {v.lightDay} new, no automatic reviews</Badge> : null}
+            {v.time?.light && !v.isSkipped ? <Badge tone="outline">Light day · {v.time.minutes} min</Badge> : null}
             {v.isReviewDay ? <Badge tone="accent">Review day</Badge> : null}
             <PatternsToggle shown={showPatterns} />
           </p>
         </div>
-        <div className="grid w-full grid-cols-2 gap-x-6 gap-y-3 sm:w-auto sm:grid-cols-4 [&>*]:min-w-32">
+        <div className={`grid w-full grid-cols-2 gap-x-6 gap-y-3 sm:w-auto ${v.time ? "sm:grid-cols-5" : "sm:grid-cols-4"} [&>*]:min-w-32`}>
+          {v.time ? (
+            <div className="min-w-28" title="Estimated minutes of today's open work, plus time already spent today, against today's budget.">
+              <div className="flex justify-between text-xs text-muted">
+                <span>Time</span>
+                <span className="tabular">
+                  ~{v.time.planned + v.time.done}/{v.time.minutes} min
+                </span>
+              </div>
+              <Progress className="mt-1.5" value={Math.min(v.time.done, v.time.minutes)} max={Math.max(1, v.time.minutes)} label="Minutes done today" />
+              <div className="tabular mt-1 text-[11px] text-subtle">{v.time.done} min done</div>
+            </div>
+          ) : null}
           <div className="min-w-28">
             <div className="flex justify-between text-xs text-muted">
               <span>Today</span>
@@ -155,7 +168,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           </div>
           <div className="min-w-28">
             <div className="flex justify-between text-xs text-muted">
-              <span>Weekly target</span>
+              <span title={v.time ? "With the time budget, the weekly number is a maximum, not a target." : undefined}>{v.time ? "New / week (max)" : "Weekly target"}</span>
               <span className="tabular">
                 {progress.weekNewDone}/{progress.weeklyNewQuota}
               </span>
@@ -208,6 +221,15 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         </Card>
       ) : null}
 
+      {v.time && v.time.mandatory > v.time.minutes ? (
+        <Card className="flex items-center gap-2.5 px-4 py-3 text-sm">
+          <AlertTriangle className="size-4 shrink-0 text-warn" />
+          <span>
+            Today&apos;s mandatory reviews alone are about {v.time.mandatory} minutes, over your {v.time.minutes}-minute budget. They stay on the list; nothing else was added beyond your minimum of new questions.
+          </span>
+        </Card>
+      ) : null}
+
       {v.notStartedYet ? (
         <Card>
           <EmptyState icon={<CalendarOff />} title={`Your plan starts ${formatLocalDate(v.plan.startDate)}`}>
@@ -223,7 +245,15 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         today={v.today}
         showPatterns={showPatterns}
         accent="var(--series-1)"
-        actions={v.weekNew && v.plan.status === "active" && !v.notStartedYet ? <DoMoreToday remaining={v.weekNew.remaining} behind={v.weekNew.behind} lightens={v.weekNew.lightens} /> : null}
+        actions={
+          v.weekNew && v.plan.status === "active" && !v.notStartedYet ? (
+            v.time ? (
+              <DoMoreMinutes remainingNew={v.weekNew.remaining} />
+            ) : (
+              <DoMoreToday remaining={v.weekNew.remaining} behind={v.weekNew.behind} lightens={v.weekNew.lightens} />
+            )
+          ) : null
+        }
         empty={v.isReviewDay ? "No new questions on review days." : v.isSkipped ? "You skipped today — your place in the queue is kept." : v.plan.status === "paused" ? "Plan is paused." : "No new questions today."}
       />
       <Section
@@ -237,12 +267,12 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       />
       <Section
         title="Spaced-repetition reviews"
-        description="Adaptive reviews due today, weakest and most overdue first (capped per day)."
+        description={v.time ? "Adaptive reviews due today, weakest and most overdue first, as many as fit your minutes." : "Adaptive reviews due today, weakest and most overdue first (capped per day)."}
         items={sections.srs}
         today={v.today}
         showPatterns={showPatterns}
         accent="var(--series-3)"
-        empty={v.lightDay != null && v.backlog.due ? "Light day: no reviews picked automatically. They stay due — pull some from the Review queue if you have time." : v.backlog.due ? "Today's cap is reached or the remaining due reviews are already scheduled. See the Review queue to pull more." : "Nothing due. Nice."}
+        empty={v.lightDay != null && v.backlog.due ? "Light day: no reviews picked automatically. They stay due — pull some from the Review queue if you have time." : v.backlog.due ? (v.time ? "No more due reviews fit today's minutes, or they're already scheduled. Use “I have more time” or the Review queue to add some." : "Today's cap is reached or the remaining due reviews are already scheduled. See the Review queue to pull more.") : "Nothing due. Nice."}
       />
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">

@@ -79,7 +79,7 @@ export function exportAll(db: Db) {
       ...p,
       queue: queue.filter((q) => q.planId === p.id).map(({ id: _i, planId: _p, sourceListId, ...q }) => ({ ...strip(q), sourceList: lists.find((l) => l.id === sourceListId)?.slug ?? null })),
       skips: skips.filter((s) => s.planId === p.id).map((s) => s.date),
-      lightDays: lightDays.filter((l) => l.planId === p.id).map((l) => ({ date: l.date, newQuota: l.newQuota })),
+      lightDays: lightDays.filter((l) => l.planId === p.id).map((l) => (l.minutes == null ? { date: l.date, newQuota: l.newQuota } : { date: l.date, minutes: l.minutes })),
     })),
     assignments: db.select().from(assignments).all().map(strip),
     sessions: db.select().from(sessions).all().map(strip),
@@ -270,9 +270,14 @@ export function importAll(db: Db, input: unknown, now = Date.now()): ImportRepor
             .run();
         }
         for (const d of (p.skips as string[]) ?? []) tx.insert(planSkips).values({ planId: row.id, date: d }).onConflictDoNothing().run();
-        for (const l of (p.lightDays as Array<{ date: string; newQuota: number }>) ?? []) {
-          if (isLocalDate(l?.date) && Number.isInteger(l.newQuota) && l.newQuota >= 0 && l.newQuota <= 50) {
-            tx.insert(planLightDays).values({ planId: row.id, date: l.date, newQuota: l.newQuota }).onConflictDoNothing().run();
+        // Two shapes: { date, newQuota } (by count; older exports) or { date, minutes } (time budget, 0 allowed).
+        for (const l of (p.lightDays as Array<{ date: string; newQuota?: number; minutes?: number | null }>) ?? []) {
+          if (!isLocalDate(l?.date)) continue;
+          if (l.minutes != null) {
+            if (!Number.isInteger(l.minutes) || l.minutes < 0 || l.minutes > 600) continue;
+            tx.insert(planLightDays).values({ planId: row.id, date: l.date, newQuota: 0, minutes: l.minutes }).onConflictDoNothing().run();
+          } else if (Number.isInteger(l.newQuota) && l.newQuota! >= 0 && l.newQuota! <= 50) {
+            tx.insert(planLightDays).values({ planId: row.id, date: l.date, newQuota: l.newQuota! }).onConflictDoNothing().run();
           }
         }
         report.plans.inserted++;

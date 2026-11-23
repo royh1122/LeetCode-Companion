@@ -149,11 +149,38 @@ export function skipDay(db: Db, planId: number, date: LocalDate) {
   });
 }
 
-export function getLightDays(db: Db, planId: number): Map<LocalDate, number> {
-  return new Map(db.select({ d: planLightDays.date, n: planLightDays.newQuota }).from(planLightDays).where(eq(planLightDays.planId, planId)).all().map((r) => [r.d, r.n]));
+function lightRows(db: Db, planId: number) {
+  return db.select({ d: planLightDays.date, n: planLightDays.newQuota, m: planLightDays.minutes }).from(planLightDays).where(eq(planLightDays.planId, planId)).all();
 }
 
-export type DayMode = { mode: "normal" } | { mode: "skip" } | { mode: "light"; newQuota: number };
+/**
+ * Light days that are active for the plan: by count (date → new questions) when the time budget
+ * is off. Rows of the other kind are kept but inactive. Pass `plan` to apply that rule; with only
+ * an id, count rows are returned (the budget-off view).
+ */
+export function getLightDays(db: Db, planId: number, plan?: ParsedPlan): Map<LocalDate, number> {
+  if (plan?.settings.timeBudget) return new Map();
+  return new Map(lightRows(db, planId).filter((r) => r.m == null).map((r) => [r.d, r.n]));
+}
+
+/** Light days in minutes (date → minutes), active only while the time budget is on. */
+export function getLightMinutes(db: Db, plan: ParsedPlan): Map<LocalDate, number> {
+  if (!plan.settings.timeBudget) return new Map();
+  return new Map(lightRows(db, plan.id).filter((r) => r.m != null).map((r) => [r.d, r.m!]));
+}
+
+/** Light-day rows of the inactive kind for the plan's current mode (shown as suspended). */
+export function getInactiveLightDays(db: Db, plan: ParsedPlan): Set<LocalDate> {
+  const budgetOn = !!plan.settings.timeBudget;
+  return new Set(lightRows(db, plan.id).filter((r) => (r.m != null) !== budgetOn).map((r) => r.d));
+}
+
+/** A day's time budget in minutes, or null when the plan has no time budget. */
+export function dayBudgetMinutes(plan: ParsedPlan, date: LocalDate): number | null {
+  return plan.settings.timeBudget ? (plan.settings.timeBudget.minutesPerWeekday[weekdayOf(date)] ?? 0) : null;
+}
+
+export type DayMode = { mode: "normal" } | { mode: "skip" } | { mode: "light"; newQuota: number } | { mode: "light_minutes"; minutes: number };
 
 /**
  * Plan around a busy day ahead: skip it, make it light (fewer new questions, no
@@ -173,7 +200,15 @@ export function setDayMode(db: Db, planId: number, date: LocalDate, mode: DayMod
       return;
     }
     tx.delete(planSkips).where(and(eq(planSkips.planId, planId), eq(planSkips.date, date))).run();
-    if (mode.mode === "light") {
+    if (mode.mode === "light_minutes") {
+      // Time budget: 0 up to one minute less than the day's budget.
+      const budget = dayBudgetMinutes(plan, date);
+      if (budget == null) throw new DomainError("no_budget", "Turn on the daily time budget to plan a light day in minutes.");
+      const m = Math.floor(mode.minutes);
+      if (!(m >= 0 && m < budget)) throw new DomainError("light_minutes", budget > 0 ? `A light day has 0 to ${budget - 1} minutes.` : "This day has no time to lighten.");
+      tx.insert(planLightDays).values({ planId, date, newQuota: 0, minutes: m }).run();
+    } else if (mode.mode === "light") {
+      if (plan.settings.timeBudget) throw new DomainError("budget_on", "With the daily time budget on, plan a light day in minutes.");
       // Lighter than a normal day: 0 up to one less than the day's quota.
       const quota = plan.settings.newPerWeekday[weekdayOf(date)] ?? 0;
       const n = Math.floor(mode.newQuota);

@@ -83,7 +83,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
       <Card>
         <CardHeader title="Last 12 weeks" />
         <div className="p-4">
-          <AnalyticsCharts weekly={a.weekly} snapshots={a.snapshots} />
+          <AnalyticsCharts weekly={a.weekly} snapshots={a.snapshots} budgetOn={a.budgetOn} />
         </div>
       </Card>
 

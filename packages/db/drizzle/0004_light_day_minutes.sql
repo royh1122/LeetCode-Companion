@@ -1,0 +1,1 @@
+ALTER TABLE `plan_light_days` ADD `minutes` integer;

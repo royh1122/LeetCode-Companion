@@ -132,6 +132,8 @@ export const planLightDays = sqliteTable(
       .references(() => studyPlans.id, { onDelete: "cascade" }),
     date: text("date").notNull(),
     newQuota: integer("new_quota").notNull().default(1),
+    /** Set = a light day in minutes (time budget on); `newQuota` is then ignored. Null = a light day by count. */
+    minutes: integer("minutes"),
     ...timestamps,
   },
   (t) => [primaryKey({ columns: [t.planId, t.date] })],

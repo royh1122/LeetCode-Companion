@@ -128,6 +128,29 @@ export interface PlanDayInput {
   week?: { cumShare: number; assignedBefore: number; ownToday: number };
   /** Today is a light day: this many new questions (capped by the quota) and no automatic SRS picks. */
   lightNewQuota?: number | null;
+  /** Daily time budget. Omitted = count-based allocation (quotas and review caps). See `planDayBudget`. */
+  budget?: DayBudget;
+}
+
+/** Inputs for a day under the time budget. All minutes are estimates except finished work. */
+export interface DayBudget {
+  /** Today's budget: the plan's minutes for this weekday, or the light-day minutes. */
+  minutes: number;
+  /** Light day set in minutes: no new-question floor (reviews still fit within the minutes). */
+  light: boolean;
+  /** New questions placed on a normal day even over budget (`minNewPerDay`). */
+  minNew: number;
+  /**
+   * Minutes already taken today: open tasks on or before today (not stale spaced-repetition picks
+   * from earlier days), one estimate per problem, plus finished sessions that ended today.
+   */
+  usedMinutes: number;
+  /** This plan's new questions scheduled for, or first scheduled for, today (not skipped/cancelled). */
+  newBookedToday: number;
+  /** What's left of the whole week's new-question target (counting days ahead), a hard ceiling. */
+  weekRemaining: number;
+  /** Estimated minutes for a problem (new pricing if never practised, review pricing otherwise). */
+  cost: (problemId: number) => number;
 }
 
 export interface PlanDayResult {
@@ -204,6 +227,7 @@ export function rankDueReviews(due: DueReview[], today: LocalDate): DueReview[] 
 }
 
 export function planDay(input: PlanDayInput): PlanDayResult {
+  if (input.budget) return planDayBudget(input, input.budget);
   const { today, plan } = input;
   const s = plan.settings;
   const result: PlanDayResult = {
@@ -289,6 +313,135 @@ export function planDay(input: PlanDayInput): PlanDayResult {
       claim(r.problemId);
     }
     result.markAllocated.srs = true;
+  }
+  return result;
+}
+
+/**
+ * The day under a time budget (docs/SCHEDULING.md, "Daily time budget"). Order:
+ * 1. mandatory cohort reviews, always (they only use up minutes);
+ * 2. a 0-minute day picks nothing else;
+ * 3. on a normal day, the new-question floor is reserved first and placed even over budget;
+ * 4. due spaced reviews by priority, each if it fits what's left after the floor;
+ * 5. more new questions in queue order while they fit, up to the day's count limits.
+ * The two parts (reviews, new questions) still run once per day each, as in `planDay`.
+ */
+export function planDayBudget(input: PlanDayInput, b: DayBudget): PlanDayResult {
+  const { today, plan } = input;
+  const s = plan.settings;
+  const result: PlanDayResult = {
+    createNew: [],
+    createWeekendReview: [],
+    createSrs: [],
+    expireSrsIds: [],
+    skipPracticedQueue: [],
+    markAllocated: { newQuestions: false, srs: false },
+  };
+  for (const a of input.openAssignments) {
+    if (a.type === "srs_review" && a.status === "pending" && a.scheduledDate < today) result.expireSrsIds.push(a.id);
+  }
+  if (plan.status !== "active" || today < plan.startDate) return result;
+
+  const expired = new Set(result.expireSrsIds);
+  const openByProblem = new Set(input.openAssignments.filter((a) => !expired.has(a.id)).map((a) => a.problemId));
+  const claim = (pid: number) => openByProblem.add(pid);
+  let used = b.usedMinutes;
+
+  // 1. Mandatory cohort review: same selection as the count-based day.
+  if (isReviewDay(s, today)) {
+    const target = weekendReviewTarget(s, today);
+    const already = input.weekReviewAssigned.size;
+    const available = input.cohort
+      .filter((c) => !input.weekReviewAssigned.has(c.problemId))
+      .filter((c, i, arr) => arr.findIndex((x) => x.problemId === c.problemId) === i)
+      .filter((c) => !openByProblem.has(c.problemId));
+    const n = Math.max(0, Math.min(available.length, target - already));
+    for (const c of available.slice(0, n)) {
+      result.createWeekendReview.push(c.problemId);
+      claim(c.problemId);
+      used += b.cost(c.problemId);
+    }
+  }
+
+  const doNew = !input.allocated.newQuestions && !input.isSkipped;
+  const doSrs = !input.allocated.srs;
+  // Same flags as the count-based day: a skipped day leaves the new part open (un-skip runs it).
+  result.markAllocated = { newQuestions: doNew, srs: doSrs };
+  // 2. A 0-minute day: nothing beyond the mandatory reviews.
+  if (b.minutes <= 0) return result;
+
+  // How many new questions the count rules allow today, never past the week's target.
+  let pull = 0;
+  if (doNew) {
+    const ownPlan = (a: OpenAssignment) => plan.id == null || a.planId === undefined || a.planId === plan.id;
+    const carried = input.openAssignments.filter(
+      (a) => a.type === "new" && ownPlan(a) && (a.scheduledDate < today || (a.scheduledDate === today && (a.originalDate ?? a.scheduledDate) < today)),
+    ).length;
+    pull = Math.min(
+      Math.max(0, b.weekRemaining),
+      newQuestionPull({
+        share: s.newPerWeekday[weekdayOf(today)] ?? 0,
+        cumShare: input.week?.cumShare ?? Number.POSITIVE_INFINITY,
+        weekAssignedBefore: input.week?.assignedBefore ?? 0,
+        ownToday: input.week?.ownToday ?? 0,
+        carriedIn: carried,
+        carryOverReducesNew: s.carryOverReducesNew,
+      }),
+    );
+  }
+  // Eligible queue items in order (the same rules as the count-based pass), read lazily.
+  let qi = 0;
+  const nextNew = (): number | null => {
+    while (qi < input.queue.length) {
+      const q = input.queue[qi++]!;
+      if (openByProblem.has(q.problemId)) continue;
+      if (!q.force && s.overlapPolicy === "skip_practiced" && input.practicedProblemIds.has(q.problemId)) {
+        result.skipPracticedQueue.push(q.problemId);
+        continue;
+      }
+      return q.problemId;
+    }
+    return null;
+  };
+
+  // 3. The floor: reserved before reviews, placed even over budget, never twice in a day.
+  const floorLeft = doNew && !b.light ? Math.min(pull, Math.max(0, b.minNew - b.newBookedToday)) : 0;
+  const floorIds: number[] = [];
+  while (floorIds.length < floorLeft) {
+    const pid = nextNew();
+    if (pid == null) break;
+    floorIds.push(pid);
+    claim(pid);
+  }
+  const reserve = floorIds.reduce((a, pid) => a + b.cost(pid), 0);
+
+  // 4. Spaced reviews that fit, in priority order; one longer than the whole day is never auto-picked.
+  if (doSrs) {
+    const waits = awaitingWeekendReview(s, today, input.cohort, input.weekReviewAssigned);
+    const candidates = input.dueReviews.filter((r) => r.nextDueDate <= today && !openByProblem.has(r.problemId) && !waits.has(r.problemId));
+    for (const r of rankDueReviews(candidates, today)) {
+      const c = b.cost(r.problemId);
+      if (c > b.minutes || used + reserve + c > b.minutes) continue;
+      result.createSrs.push(r.problemId);
+      claim(r.problemId);
+      used += c;
+    }
+  }
+
+  // 5. New questions: the floor, then more while they fit, in queue order.
+  if (doNew) {
+    result.createNew.push(...floorIds);
+    used += reserve;
+    while (result.createNew.length < pull) {
+      const pid = nextNew();
+      if (pid == null) break;
+      const c = b.cost(pid);
+      // Keep queue order: stop at the first one that doesn't fit.
+      if (used + c > b.minutes) break;
+      result.createNew.push(pid);
+      claim(pid);
+      used += c;
+    }
   }
   return result;
 }

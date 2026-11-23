@@ -44,6 +44,29 @@ The first time the dashboard is opened on a day, the scheduler runs these steps.
 - **Skip a future day.** Same as skipping today: no new questions that day, and your place in the queue is kept.
 - **Not on review days.** Mandatory-review days can't be made light or skipped ahead of time, because their reviews would carry over onto Monday.
 - **Reviews early.** The Review queue can pull reviews due in the next 2 days into today. The next interval is computed from the day you actually do it. This week's cohort is left out on the same terms as the daily picks, because the weekend review covers it.
+- **Pull more.** The Review queue's "pull more" adds due reviews beyond today's picks. It leaves out this week's cohort on the same terms, and those rows are marked as covered by this week's review day.
+
+## Daily time budget (optional)
+
+Off by default. When it's on (Study plan → Daily time budget), each day is filled by **estimated minutes** instead of fixed counts. The minutes are set per weekday (suggested: 90 on weekdays, 120 at weekends).
+
+- **Order of a day.** These rules replace the review caps, which are kept but not used while the budget is on.
+  1. Mandatory cohort reviews are always placed, even past the budget. They use up its minutes.
+  2. On a 0-minute day nothing else is picked.
+  3. On a normal study day, the **minimum of new questions** (`minNewPerDay`, default 1) is reserved first and placed even when reviews fill the day, so the lists keep moving.
+  4. Due spaced-repetition reviews are added in priority order while they fit the minutes left after that reserve. A review that doesn't fit is passed over for the next one. A review estimated longer than the whole day's budget is never picked automatically; pull it from the Review queue.
+  5. More new questions are added in queue order while they fit, up to the day's `newPerWeekday` count and never past the week's target.
+- **Minutes already taken.** Open tasks on today's list count toward the budget: carried-over, added by hand, or already picked. A problem with several open tasks counts once. Stale spaced-repetition picks from earlier days don't count. Sessions finished today count with their recorded time, including free practice and work done before the dashboard was opened. A session counts on the day it ended.
+- **Estimates** come from your timed sessions (a manual duration or the extension's active time; wall-clock-only sessions are not used as samples):
+  - a new question: your median first attempt for its difficulty, else for all difficulties;
+  - a review: your median review (weekend, spaced or free practice) after a similar result, priced by the problem's own last outcome (independent/easy, or struggled/hints/failed).
+
+  A median needs at least 5 samples; until then defaults apply (new: Easy 12, Medium 20, Hard 35 min; review: 8 after a good result, 15 after a weak one). Estimates stay between 3 and 90 minutes.
+- **Weekly target.** It becomes a ceiling: review-heavy days take fewer new questions, and nothing is made up later.
+- **Do more today** becomes "I have more time": pick 15–90 minutes and the dashboard adds what fits. Due reviews come first (not this week's cohort while a review day covers it), then new questions within the week's target. Nothing is added past the minutes you pick.
+- **Light days** are set in minutes. Reviews and new questions fit within those minutes, and there is no minimum of new questions. Light days set by count are kept but do nothing while the budget is on, and minute ones do nothing while it is off.
+- **Calendar.** Because the real number of new questions depends on the reviews due that day, Study plan shows each future day's minutes and its maximum of new questions instead of projected titles.
+- **Turning it on or off** never re-runs a day that was already allocated. The change applies to any part of today not yet allocated, and from tomorrow otherwise.
 
 ## Fixed weekend review vs. adaptive SRS
 

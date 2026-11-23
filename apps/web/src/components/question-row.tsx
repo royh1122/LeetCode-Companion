@@ -34,6 +34,11 @@ export function QuestionRow({ item, today, showPatterns }: { item: TodayItem; to
             {a.note && !item.carriedOver && a.type !== "manual" ? <span className="text-subtle">· {a.note}</span> : null}
             {inactive ? <Badge tone="outline">{a.status === "skipped" ? "Skipped" : "Postponed"}</Badge> : null}
             {a.status === "in_progress" ? <Badge tone="accent">In progress</Badge> : null}
+            {item.estimate && !done && !inactive ? (
+              <span className="tabular text-subtle" title={`Estimate: ${item.estimate.reason}`}>
+                · ~{item.estimate.minutes} min
+              </span>
+            ) : null}
           </div>
         </div>
       </div>

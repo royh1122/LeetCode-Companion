@@ -3,10 +3,11 @@
 import { ArrowDown, ArrowUp, ChevronsDown, ChevronsUp, CalendarOff, FastForward, Pause, Play, Plus, Trash2, Undo2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { WEEKDAY_SHORT, weekdayOf, type PlanSettings } from "@lcc/shared";
+import { DEFAULT_TIME_BUDGET, WEEKDAY_SHORT, weekdayOf, type PlanSettings } from "@lcc/shared";
 import {
   addProblemBySlug,
   addToDayAction,
+  doMoreMinutesAction,
   doMoreTodayAction,
   enqueueAction,
   moveQueueAction,
@@ -86,10 +87,107 @@ export function DoMoreToday({ remaining, behind, lightens }: { remaining: number
   );
 }
 
-/** Plan a busy day ahead from the calendar: skip it, or make it light (fewer new questions, no automatic reviews). */
-export function DayModeControls({ planId, date, mode, lightNew, quota }: { planId: number; date: string; mode: "normal" | "skip" | "light"; lightNew: number | null; quota: number }) {
+/**
+ * "Do more today" with the time budget: "I have N more minutes". Adds what fits: due reviews
+ * first, then new questions within this week's target.
+ */
+export function DoMoreMinutes({ remainingNew }: { remainingNew: number }) {
+  const { pending, run, error } = useAction();
+  const [m, setM] = useState(30);
+  const [result, setResult] = useState<string | null>(null);
+  return (
+    <span className="flex flex-wrap items-center justify-end gap-2">
+      <span className="text-xs text-subtle" title="Due reviews first, then new questions. Never takes from next week.">
+        {remainingNew > 0 ? `up to ${remainingNew} new left this week` : "this week's new target is reached: reviews only"}
+      </span>
+      <Select aria-label="How many more minutes" className="h-7 w-auto px-1.5 text-xs" value={m} onChange={(e) => setM(Number(e.target.value))}>
+        {[15, 30, 45, 60, 90].map((k) => (
+          <option key={k} value={k}>
+            {k} min
+          </option>
+        ))}
+      </Select>
+      <Button
+        size="sm"
+        disabled={pending}
+        onClick={() =>
+          run(async () => {
+            setResult(null);
+            const r = await doMoreMinutesAction(m);
+            if (r.ok) {
+              const { reviews, newQuestions, minutes } = r.data;
+              const parts = [reviews ? `${reviews} review${reviews === 1 ? "" : "s"}` : null, newQuestions ? `${newQuestions} new` : null].filter(Boolean);
+              setResult(parts.length ? `Added ${parts.join(" + ")}, ~${minutes} min` : `Nothing fits in ${m} min`);
+            }
+            return r;
+          })
+        }
+      >
+        <FastForward /> I have more time
+      </Button>
+      {result && !error ? <span className="text-xs text-muted">{result}</span> : null}
+      {error ? <span className="text-xs text-bad">{error}</span> : null}
+    </span>
+  );
+}
+
+/** Plan a busy day ahead from the calendar: skip it, or make it light (fewer new questions and no automatic reviews; or, with the time budget, fewer minutes). */
+export function DayModeControls({
+  planId,
+  date,
+  mode,
+  lightNew,
+  quota,
+  budget,
+}: {
+  planId: number;
+  date: string;
+  mode: "normal" | "skip" | "light";
+  lightNew: number | null;
+  quota: number;
+  /** Time budget on: the day's base minutes and the light-day minutes (if set). */
+  budget?: { base: number; lightMinutes: number | null } | null;
+}) {
   const { pending, run, error } = useAction();
   const set = (m: Parameters<typeof setDayModeAction>[2]) => run(() => setDayModeAction(planId, date, m));
+  if (budget) {
+    // 0, 15, 30 … below the day's budget, plus the current value if it's off that grid.
+    const opts = Array.from({ length: Math.ceil(budget.base / 15) }, (_, i) => i * 15).filter((k) => k < budget.base);
+    if (budget.lightMinutes != null && !opts.includes(budget.lightMinutes)) opts.push(budget.lightMinutes);
+    opts.sort((a, b) => a - b);
+    return (
+      <span className="flex items-center gap-1">
+        {mode !== "normal" ? (
+          <Button size="sm" variant="ghost" disabled={pending} onClick={() => set({ mode: "normal" })} title="Back to a normal day">
+            <Undo2 /> Normal
+          </Button>
+        ) : null}
+        {opts.length ? (
+          <Select
+            aria-label={`Light day on ${date}`}
+            title="Light day: fewer minutes. Reviews and new questions fit within them; no minimum of new questions."
+            className="h-7 w-auto px-1.5 text-xs"
+            disabled={pending}
+            value={mode === "light" && budget.lightMinutes != null ? String(budget.lightMinutes) : ""}
+            onChange={(e) => (e.target.value === "" ? undefined : set({ mode: "light_minutes", minutes: Number(e.target.value) }))}
+          >
+            {mode !== "light" ? <option value="">Light…</option> : null}
+            {opts.map((k) => (
+              <option key={k} value={k}>
+                Light: {k} min
+              </option>
+            ))}
+          </Select>
+        ) : null}
+        {mode !== "skip" && quota > 0 ? (
+          <Button size="sm" variant="ghost" disabled={pending} onClick={() => set({ mode: "skip" })} title="Skip this day's new questions. Your place in the queue is kept.">
+            <CalendarOff /> Skip
+          </Button>
+        ) : null}
+        {error ? <span className="text-[11px] text-bad">{error}</span> : null}
+      </span>
+    );
+  }
   const lightOptions = Array.from({ length: Math.max(0, quota) }, (_, i) => i); // 0 … quota-1
   return (
     <span className="flex items-center gap-1">
@@ -154,7 +252,10 @@ export function PlanSettingsForm({
   const { pending, run, error, ok } = useAction();
   // What was last loaded or saved: only changed fields are sent (see changedFields).
   const [saved, setSaved] = useState({ ...settings, name, startDate });
+  const [budgetDraft, setBudgetDraft] = useState<PlanSettings["timeBudget"]>(null);
   const setQuota = (wd: number, v: number) => setS((x) => ({ ...x, newPerWeekday: x.newPerWeekday.map((q, i) => (i === wd ? v : q)) }));
+  const setMinutes = (wd: number, v: number) =>
+    setS((x) => (x.timeBudget ? { ...x, timeBudget: { ...x.timeBudget, minutesPerWeekday: x.timeBudget.minutesPerWeekday.map((m, i) => (i === wd ? Math.max(0, Math.min(600, Math.round(v) || 0)) : m)) } } : x));
   const order = [1, 2, 3, 4, 5, 6, 0];
   const reviewFor = (wd: number) => s.reviewDays.find((r) => r.weekday === wd);
   const setReview = (wd: number, val: string) =>
@@ -192,6 +293,24 @@ export function PlanSettingsForm({
 
       <fieldset className="space-y-2">
         <legend className="text-xs font-medium text-muted">Weekly schedule</legend>
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="mt-0.5 size-4 accent-[var(--accent)]"
+            checked={!!s.timeBudget}
+            onChange={(e) => {
+              // Keep unsaved minutes when the box is unticked and ticked again.
+              if (!e.target.checked && s.timeBudget) setBudgetDraft(s.timeBudget);
+              setS({ ...s, timeBudget: e.target.checked ? (budgetDraft ?? saved.timeBudget ?? DEFAULT_TIME_BUDGET) : null });
+            }}
+          />
+          <span>
+            Daily time budget
+            <span className="block text-xs text-subtle">
+              Fill each day by estimated minutes: mandatory reviews, then due reviews, then new questions with the time left. Estimates come from your own timed sessions. New questions per day become a maximum.
+            </span>
+          </span>
+        </label>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[520px] text-sm">
             <thead>
@@ -205,8 +324,18 @@ export function PlanSettingsForm({
               </tr>
             </thead>
             <tbody>
+              {s.timeBudget ? (
+                <tr>
+                  <td className="py-1 pr-2 text-xs text-muted">Minutes</td>
+                  {order.map((wd) => (
+                    <td key={wd} className="px-1 py-1">
+                      <Input type="number" min={0} max={600} step={1} className="text-center" value={s.timeBudget!.minutesPerWeekday[wd]} onChange={(e) => setMinutes(wd, Number(e.target.value))} aria-label={`Minutes on ${WEEKDAY_SHORT[wd]}`} />
+                    </td>
+                  ))}
+                </tr>
+              ) : null}
               <tr>
-                <td className="py-1 pr-2 text-xs text-muted">New questions</td>
+                <td className="py-1 pr-2 text-xs text-muted">{s.timeBudget ? "New questions (max)" : "New questions"}</td>
                 {order.map((wd) => (
                   <td key={wd} className="px-1 py-1">
                     <Input type="number" min={0} max={50} className="text-center" value={s.newPerWeekday[wd]} onChange={(e) => setQuota(wd, Number(e.target.value))} aria-label={`New questions on ${WEEKDAY_SHORT[wd]}`} />
@@ -242,18 +371,37 @@ export function PlanSettingsForm({
           </table>
         </div>
         <p className="text-xs text-subtle">
-          Weekly new total: {s.newPerWeekday.reduce((a, b) => a + b, 0)}. Mandatory reviews cover the questions you completed earlier in the same Monday–Sunday week; &quot;Rest&quot; takes whatever remains.
+          Weekly new {s.timeBudget ? "maximum" : "total"}: {s.newPerWeekday.reduce((a, b) => a + b, 0)}. Mandatory reviews cover the questions you completed earlier in the same Monday–Sunday week; &quot;Rest&quot; takes whatever remains.
+          {s.timeBudget ? " Mandatory reviews are always placed, even past the day's minutes." : ""}
         </p>
+        {s.timeBudget ? (
+          <div className="flex items-center gap-2">
+            <Label htmlFor="minnew" className="text-xs text-muted">
+              Minimum new questions per study day
+            </Label>
+            <Input
+              id="minnew"
+              type="number"
+              min={0}
+              max={10}
+              className="w-16 text-center"
+              value={s.timeBudget.minNewPerDay}
+              onChange={(e) => setS({ ...s, timeBudget: { ...s.timeBudget!, minNewPerDay: Math.max(0, Math.min(10, Math.round(Number(e.target.value)) || 0)) } })}
+            />
+            <span className="text-xs text-subtle">placed even when reviews fill the day, so your lists keep moving (not on light days).</span>
+          </div>
+        ) : null}
       </fieldset>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="srscap">Spaced-repetition reviews per day</Label>
-          <Input id="srscap" type="number" min={0} max={100} value={s.srsDailyCap} onChange={(e) => setS({ ...s, srsDailyCap: Number(e.target.value) })} />
+          <Input id="srscap" type="number" min={0} max={100} disabled={!!s.timeBudget} value={s.srsDailyCap} onChange={(e) => setS({ ...s, srsDailyCap: Number(e.target.value) })} />
+          {s.timeBudget ? <p className="text-xs text-subtle">Not used while the time budget is on: reviews fill the minutes instead.</p> : null}
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="srscap2">…on mandatory review days</Label>
-          <Input id="srscap2" type="number" min={0} max={100} value={s.srsReviewDayCap} onChange={(e) => setS({ ...s, srsReviewDayCap: Number(e.target.value) })} />
+          <Input id="srscap2" type="number" min={0} max={100} disabled={!!s.timeBudget} value={s.srsReviewDayCap} onChange={(e) => setS({ ...s, srsReviewDayCap: Number(e.target.value) })} />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="overlap">Problems you already practiced (list overlaps)</Label>

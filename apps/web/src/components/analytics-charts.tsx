@@ -13,6 +13,7 @@ interface Week {
   adherence: number | null;
   newDone: number;
   newTarget: number | null;
+  budgetMinutes: number | null;
 }
 interface Snapshot {
   date: string;
@@ -29,7 +30,7 @@ const MASTERY_SERIES = [
   { key: "mastered", name: "Mastered", color: "var(--ramp-5)" },
 ];
 
-export function AnalyticsCharts({ weekly, snapshots }: { weekly: Week[]; snapshots: Snapshot[] }) {
+export function AnalyticsCharts({ weekly, snapshots, budgetOn = false }: { weekly: Week[]; snapshots: Snapshot[]; budgetOn?: boolean }) {
   const w = weekly.map((x) => ({
     ...x,
     label: x.week.slice(5),
@@ -50,7 +51,24 @@ export function AnalyticsCharts({ weekly, snapshots }: { weekly: Week[]; snapsho
           { key: "reviews", name: "Reviews", color: "var(--series-2)" },
         ]}
       />
-      <BarSeries title="Study time per week (min)" data={w} x="label" series={[{ key: "studyMinutes", name: "Minutes", color: "var(--series-1)" }]} note="Sum of session durations (manual > extension active estimate > wall clock)." />
+      <BarSeries
+        title="Study time per week (min)"
+        data={w}
+        x="label"
+        series={
+          budgetOn
+            ? [
+                { key: "studyMinutes", name: "Minutes", color: "var(--series-1)" },
+                { key: "budgetMinutes", name: "Budget", color: "var(--series-2)" },
+              ]
+            : [{ key: "studyMinutes", name: "Minutes", color: "var(--series-1)" }]
+        }
+        note={
+          budgetOn
+            ? "Sum of session durations (manual > extension active estimate > wall clock) vs. the week's time budget (your current daily minutes)."
+            : "Sum of session durations (manual > extension active estimate > wall clock)."
+        }
+      />
       <LineSeries
         title="Median time to first Accepted, new questions (min)"
         data={w}
@@ -61,14 +79,18 @@ export function AnalyticsCharts({ weekly, snapshots }: { weekly: Week[]; snapsho
       <LineSeries title="Independent solve rate" data={w} x="label" series={[{ key: "independentPct", name: "Independent", color: "var(--series-1)" }]} yDomain={[0, 100]} yFormat={pct} note="Share of sessions rated Easy or Independent." />
       <LineSeries title="Plan adherence" data={w} x="label" series={[{ key: "adherencePct", name: "Completed / assigned", color: "var(--series-1)" }]} yDomain={[0, 100]} yFormat={pct} note="New + mandatory review assignments completed, counting only days that have passed." />
       <BarSeries
-        title="Weekly new-question target"
+        title={budgetOn ? "New questions vs. weekly maximum" : "Weekly new-question target"}
         data={w}
         x="label"
         series={[
           { key: "newDone", name: "Done", color: "var(--series-1)" },
-          { key: "newTarget", name: "Target", color: "var(--series-2)" },
+          { key: "newTarget", name: budgetOn ? "Maximum" : "Target", color: "var(--series-2)" },
         ]}
-        note="New questions finished each week vs. the weekly target (your current daily amounts). Unlike adherence, this shows days you missed."
+        note={
+          budgetOn
+            ? "New questions finished each week vs. the most the plan allows (your current daily amounts). With the time budget, review-heavy weeks take fewer new questions on purpose, so being under the maximum is expected."
+            : "New questions finished each week vs. the weekly target (your current daily amounts). Unlike adherence, this shows days you missed."
+        }
       />
       {snaps.length ? (
         <LineSeries
