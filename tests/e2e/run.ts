@@ -9,6 +9,7 @@
  *        --shots <dir>   (save screenshots)
  */
 import { execSync, spawn, type ChildProcess } from "node:child_process";
+import { once } from "node:events";
 import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
@@ -88,9 +89,16 @@ async function waitForServer(url: string, server: ChildProcess, ms = 120_000) {
   throw new Error("dashboard did not start");
 }
 
-function run(cmd: string) {
+/**
+ * Runs a step and waits for it without blocking this process: the dashboard's output is piped here,
+ * and while execSync blocked, nobody read it. On Linux the pipe filled (64 KB) during the extension
+ * flow and the dashboard froze on its next log write.
+ */
+async function run(cmd: string) {
   console.log(`\n$ ${cmd}`);
-  execSync(cmd, { cwd: root, env, stdio: "inherit" });
+  const child = spawn(cmd, { cwd: root, env, stdio: "inherit", shell: true });
+  const [code, signal] = (await once(child, "close")) as [number | null, NodeJS.Signals | null];
+  if (code !== 0) throw new Error(`Command failed: ${cmd} (${signal ?? code})`);
 }
 
 let server: ChildProcess | undefined;
@@ -140,7 +148,7 @@ async function main() {
   });
   let log = "";
   try {
-    run("npm run ext:build");
+    await run("npm run ext:build");
     grantTestHostAccess();
     execSync("npx tsx scripts/db.ts migrate", { cwd: root, env, stdio: "inherit" });
     execSync("npx tsx scripts/db.ts sample", { cwd: root, env, stdio: "inherit" });
@@ -159,9 +167,9 @@ async function main() {
     server.stdout!.on("data", (d) => (log += d));
     server.stderr!.on("data", (d) => (log += d));
     await waitForServer(`${E2E_BASE}/api/revision`, server);
-    run("npx tsx tests/e2e/boundary.ts");
-    run(`npx tsx tests/e2e/ui-flow.ts ${shots ?? ""}`);
-    run(`npx tsx tests/e2e/extension-flow.ts ${args.includes("--real-leetcode") ? "--real-leetcode" : ""} ${shots ?? ""}`);
+    await run("npx tsx tests/e2e/boundary.ts");
+    await run(`npx tsx tests/e2e/ui-flow.ts ${shots ?? ""}`);
+    await run(`npx tsx tests/e2e/extension-flow.ts ${args.includes("--real-leetcode") ? "--real-leetcode" : ""} ${shots ?? ""}`);
     console.log("\nAll E2E flows passed.");
   } catch (e) {
     if (log) console.error(log.split("\n").slice(-40).join("\n"));

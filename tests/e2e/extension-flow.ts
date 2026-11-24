@@ -146,6 +146,8 @@ async function pairWithCode(ctx: BrowserContext, opts: Page) {
   if ((await opts.inputValue("#server")) !== E2E_SERVER_BASE) throw new Error(`pasted line not split: server=${await opts.inputValue("#server")}`);
   await opts.click("button[type=submit]");
   await expect(opts.getByText(/Paired as/)).toBeVisible({ timeout: 15000 });
+  // Settings only checks for changes while visible (live-refresh), so show it again.
+  await settings.bringToFront();
   await expect(settings.getByText("Paired. The new device")).toBeVisible({ timeout: 15000 });
   await settings.close();
 }
