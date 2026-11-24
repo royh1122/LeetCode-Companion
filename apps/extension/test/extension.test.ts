@@ -532,6 +532,18 @@ describe("milestone F: extension robustness", () => {
     expect(await env.ctl.tabState(99)).toBeNull();
   });
 
+  it("a study plan seen after the tab's earlier 'left' event (still waiting its turn) is kept", async () => {
+    // A new tab starts on about:blank ("left LeetCode"), then loads a study plan. The "left" event
+    // can still be waiting behind other work when the plan arrives; it must not delete the plan.
+    const env = setup();
+    await env.ctl.setConfig({ token: "t" });
+    const busy = env.ctl.onPage(1, { slug: "two-sum" }); // holds the controller for a while
+    const left = env.ctl.onTabLeft(5);
+    const seen = env.ctl.onIntercepted(5, plan());
+    await Promise.all([busy, left, seen]);
+    expect((await env.ctl.panelState(5)).studyPlan).toMatchObject({ slug: "top-interview-150", status: "new" });
+  });
+
   it("F3: the sync alarm is created when the worker starts without one, and only then", async () => {
     const made: string[] = [];
     let existing: object | undefined;

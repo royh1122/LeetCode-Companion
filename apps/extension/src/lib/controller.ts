@@ -962,12 +962,16 @@ export class Controller {
 
   // ---------- study lists ----------
   /** Remembers the study plan the tab's page loaded; the panel offers to import it. Nothing is sent until the user clicks. */
-  async onStudyPlan(tabId: number, list: CapturedList) {
-    const plans = (await this.deps.ephemeral.get<Record<string, StudyPlanOffer>>("studyPlans")) ?? {};
-    const prev = plans[String(tabId)];
-    const same = prev?.list.slug === list.slug;
-    plans[String(tabId)] = { list, status: same ? prev.status : "new", message: same ? prev.message : null };
-    await this.deps.ephemeral.set({ studyPlans: plans });
+  // In turn with the tab's other events: a "tab left LeetCode" still waiting must not run after
+  // this and delete the plan (a new tab starts on about:blank, then loads the plan page).
+  onStudyPlan(tabId: number, list: CapturedList) {
+    return this.lock(async () => {
+      const plans = (await this.deps.ephemeral.get<Record<string, StudyPlanOffer>>("studyPlans")) ?? {};
+      const prev = plans[String(tabId)];
+      const same = prev?.list.slug === list.slug;
+      plans[String(tabId)] = { list, status: same ? prev.status : "new", message: same ? prev.message : null };
+      await this.deps.ephemeral.set({ studyPlans: plans });
+    });
   }
 
   async importStudyPlan(tabId: number) {
