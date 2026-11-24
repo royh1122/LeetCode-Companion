@@ -44,7 +44,7 @@ The first time the dashboard is opened on a day, the scheduler runs these steps.
 - **Skip a future day.** Same as skipping today: no new questions that day, and your place in the queue is kept.
 - **Not on review days.** Mandatory-review days can't be made light or skipped ahead of time, because their reviews would carry over onto Monday.
 - **Reviews early.** The Review queue can pull reviews due in the next 2 days into today. The next interval is computed from the day you actually do it. This week's cohort is left out on the same terms as the daily picks, because the weekend review covers it.
-- **Pull more.** The Review queue's "pull more" adds due reviews beyond today's picks. It leaves out this week's cohort on the same terms, and those rows are marked as covered by this week's review day.
+- **Pull more.** The Review queue's "pull more" adds due reviews beyond today's picks, including this week's cohort (you chose to pull them). Cohort rows a review day ahead still covers are marked "Covered by this week's review day", so you can leave them for it.
 
 ## Daily time budget (optional)
 

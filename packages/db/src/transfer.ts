@@ -40,7 +40,9 @@ import {
 import { recomputeReviewState } from "./sessions";
 
 export const EXPORT_FORMAT = "leetcode-companion-export";
-export const EXPORT_VERSION = 1;
+// 2 (v0.4.0): time budget in plan settings and light days in minutes. Older releases refuse a
+// version-2 file instead of silently dropping those; version-1 files still import here.
+export const EXPORT_VERSION = 2;
 
 /**
  * Portable JSON export. Problems are referenced by slug (not internal ids),

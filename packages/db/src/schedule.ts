@@ -530,8 +530,10 @@ export function getReviewQueue(db: Db, now = Date.now()) {
     today,
     earlyAvailable: early.map((d) => d.problemId),
     dueNow,
-    /** Due now, not on a list, and not covered by this week's mandatory review: what "pull more" may add, ranked. */
-    pullableNow: dueNow.filter((r) => !r.openAssignment && !r.waitsForWeekend).map((r) => r.problem.id),
+    /** Due now and not on a list: what the Review queue's "pull more" may add, ranked (you chose to pull them). */
+    pullableNow: dueNow.filter((r) => !r.openAssignment).map((r) => r.problem.id),
+    /** Same, minus those this week's mandatory review covers: what "I have more time" fills from automatically. */
+    autoPullable: dueNow.filter((r) => !r.openAssignment && !r.waitsForWeekend).map((r) => r.problem.id),
     upcoming: due
       .filter((d) => d.nextDueDate > today)
       .sort((a, b) => a.nextDueDate.localeCompare(b.nextDueDate))
@@ -668,7 +670,11 @@ export function doMoreToday(db: Db, n: number, now = Date.now()) {
   if (plan.settings.timeBudget) throw new DomainError("budget_on", "The daily time budget is on: reload and use “I have more time”.");
   ensureSchedule(db, now);
   return db.transaction((tx) => {
-    const { remaining } = getWeekNewStatus(tx, plan, today);
+    // Re-read inside the transaction: the budget may have been turned on since the check above.
+    const current = getActivePlan(tx);
+    if (current?.id !== plan.id || current.status !== "active") throw new DomainError("plan_changed", "The plan changed: reload and try again.");
+    if (current.settings.timeBudget) throw new DomainError("budget_on", "The daily time budget is on: reload and use “I have more time”.");
+    const { remaining } = getWeekNewStatus(tx, current, today);
     if (remaining <= 0) throw new DomainError("target_reached", "This week's target is reached");
     const want = Math.min(Math.max(0, Math.floor(n)), remaining);
     const open = new Set(
@@ -723,7 +729,7 @@ export function doMoreMinutes(db: Db, minutes: number, now = Date.now()) {
     const est = loadEstimator(tx);
     let left = Math.max(0, Math.floor(minutes));
     const reviews: number[] = [];
-    for (const pid of getReviewQueue(tx, now).pullableNow) {
+    for (const pid of getReviewQueue(tx, now).autoPullable) {
       const c = est.forProblem(pid).minutes;
       if (c > left) continue;
       reviews.push(pid);

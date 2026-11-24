@@ -73,9 +73,10 @@ export function usedMinutesToday(db: Db, today: LocalDate, timeZone: string, est
   const perProblem = new Map<number, number>();
   for (const a of openTasksThrough(db, today)) perProblem.set(a.problemId, Math.max(perProblem.get(a.problemId) ?? 0, est.forProblem(a.problemId).minutes));
   const planned = [...perProblem.values()].reduce((a, b) => a + b, 0);
-  // Measured minutes are summed unrounded (two 90-second sessions are 3 minutes), then rounded.
-  const done = Math.round(sessionsDoneOn(db, today, timeZone).reduce((a, s) => a + est.forSession(s.id).minutes, 0));
-  return { planned, done, total: planned + done };
+  // Measured minutes are summed unrounded (two 90-second sessions are 3 minutes). The fit check
+  // uses the exact total; `done` is rounded for display only.
+  const doneExact = sessionsDoneOn(db, today, timeZone).reduce((a, s) => a + est.forSession(s.id).minutes, 0);
+  return { planned, done: Math.round(doneExact), total: planned + doneExact };
 }
 
 /** This plan's new questions scheduled for, or first scheduled for, `today` (not skipped/cancelled). */

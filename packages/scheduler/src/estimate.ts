@@ -75,6 +75,7 @@ export function buildEstimator(sessions: readonly EstimateSession[], difficulty:
     const prev = last.get(s.problemId) ?? null;
     if (s.minutes != null) sessionMinutes.set(s.id, { minutes: s.minutes, reason: "Time recorded" });
     else sessionMinutes.set(s.id, seen ? priceReview(reviewSamples, groupOf(prev)) : priceNew(newSamples, difficulty.get(s.problemId) ?? "Unknown"));
+    // A recorded 0 counts as time spent today but not as a timing sample (it says nothing about pace).
     if (s.minutes != null && s.minutes > 0) {
       if (s.type === "first_attempt") {
         const d = difficulty.get(s.problemId) ?? "Unknown";

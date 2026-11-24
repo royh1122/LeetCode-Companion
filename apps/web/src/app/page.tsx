@@ -144,7 +144,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
             <PatternsToggle shown={showPatterns} />
           </p>
         </div>
-        <div className={`grid w-full grid-cols-2 gap-x-6 gap-y-3 sm:w-auto ${v.time ? "sm:grid-cols-5" : "sm:grid-cols-4"} [&>*]:min-w-32`}>
+        <div className={`grid w-full grid-cols-2 gap-x-6 gap-y-3 sm:w-auto ${v.time ? "sm:grid-cols-3 lg:grid-cols-5" : "sm:grid-cols-4"} [&>*]:min-w-32`}>
           {v.time ? (
             <div className="min-w-28" title="Estimated minutes of today's open work, plus time already spent today, against today's budget.">
               <div className="flex justify-between text-xs text-muted">

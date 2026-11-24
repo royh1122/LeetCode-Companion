@@ -22,6 +22,7 @@ import {
   startSession,
   unskipDay,
   updatePlanSettings,
+  usedMinutesToday,
   type Db,
 } from "../src";
 import { at, freshDb, TZ } from "./helpers";
@@ -210,6 +211,21 @@ describe("light days in minutes", () => {
     expect([...getLightMinutes(target, getActivePlan(target)!)]).toEqual([[TUE, 30]]);
     expect(plan.id).toBeGreaterThan(0);
   });
+
+  it("writes format version 2 and still imports a version-1 file (no budget fields)", () => {
+    const db = freshDb();
+    const plan = createPlan(db, { startDate: MON, timeZone: TZ }, at(MON, 7));
+    setDayMode(db, plan.id, WED, { mode: "light", newQuota: 2 }, at(MON, 8));
+    const data = JSON.parse(JSON.stringify(exportAll(db)));
+    expect(data.version).toBe(2);
+    data.version = 1;
+    delete data.plans[0].settings.timeBudget;
+    const target = freshDb({ seed: false });
+    importAll(target, data);
+    const p = getActivePlan(target)!;
+    expect(p.settings.timeBudget).toBeNull();
+    expect([...getLightDays(target, p.id)]).toEqual([[WED, 2]]);
+  });
 });
 
 describe("Do more today in minutes", () => {
@@ -237,21 +253,33 @@ describe("Do more today in minutes", () => {
   it("takes due reviews first, and still adds reviews once the week's new target is used up", () => {
     const db = freshDb();
     const plan = budgetPlan(db, 90, 1);
-    // Practise three far-off problems two weeks ago (independent) → due now, not this week's cohort.
-    const far = pendingQueue(db, plan.id).slice(-3).map((q) => q.problemId);
+    // Practise five far-off problems two weeks ago (independent) → due now, not this week's cohort.
+    const far = pendingQueue(db, plan.id).slice(-5).map((q) => q.problemId);
     for (const pid of far) logManualAttempt(db, { problemId: pid, date: addDays(MON, -14), outcome: "independent", durationMin: 10 }, at(addDays(MON, -14), 20));
     // A 1-minute day: the floor only; the due reviews don't fit and stay off the list.
     updatePlanSettings(db, plan.id, { timeBudget: { minutesPerWeekday: Array(7).fill(1), minNewPerDay: 1 } });
     const v = getTodayView(db, at(MON, 8));
     expect(openSrs(v)).toHaveLength(0);
-    const r = doMoreMinutes(db, 30, at(MON, 9));
+    // Ask for exactly enough for one review or one new question, not both: reviews first means a
+    // review is taken and the new question no longer fits (new-first would take the new one).
+    const est = loadEstimator(db);
+    const reviewCost = est.forProblem(far[0]!).minutes;
+    const nextNew = pendingQueue(db, plan.id).find((q) => !far.includes(q.problemId))!.problemId;
+    const newCost = est.forProblem(nextNew).minutes;
+    expect(reviewCost).toBeGreaterThan(0);
+    expect(newCost).toBeGreaterThan(0);
+    const ask = Math.max(reviewCost, newCost);
+    const r = doMoreMinutes(db, ask, at(MON, 9));
     expect(r.reviews).toBeGreaterThan(0);
-    expect(r.minutes).toBeLessThanOrEqual(30);
+    expect(r.newQuestions).toBe(0);
+    expect(r.minutes).toBeLessThanOrEqual(ask);
     const after = getTodayView(db, at(MON, 10));
     expect(openSrs(after).map((i) => i.problem.id).every((pid) => far.includes(pid))).toBe(true);
-    // Use up the week's new target, then ask again: only reviews can come (none left here), never new.
+    expect(openSrs(after).length).toBeLessThan(far.length); // some reviews are still due
+    // Use up the week's new target, then ask again: the remaining reviews still come, never new.
     updatePlanSettings(db, plan.id, { newPerWeekday: [0, 1, 0, 0, 0, 0, 0] });
     const again = doMoreMinutes(db, 90, at(MON, 11));
+    expect(again.reviews).toBeGreaterThan(0);
     expect(again.newQuestions).toBe(0);
   });
 });
@@ -276,16 +304,29 @@ describe("analytics with the time budget", () => {
   });
 });
 
-describe("Review queue pull respects the weekend review (budget on or off)", () => {
-  it("this week's cohort isn't offered as 'pull more' while a review day ahead covers it", () => {
+describe("Review queue and the weekend review", () => {
+  it("this week's cohort is marked covered and left out of \"I have more time\", but can still be pulled by hand", () => {
     const db = freshDb();
     createPlan(db, { startDate: MON, timeZone: TZ }, at(MON, 7));
     // Finished with hints on Monday → due Tuesday, but Saturday's review covers it.
     solve(db, openNew(getTodayView(db, at(MON, 8))).slice(0, 1), MON, "hints", 10);
     const q = getReviewQueue(db, at(TUE, 9));
     expect(q.dueNow.some((r) => r.waitsForWeekend)).toBe(true);
-    expect(q.pullableNow).toHaveLength(0);
+    expect(q.autoPullable).toHaveLength(0); // "I have more time" leaves it for the review day
+    expect(q.pullableNow).toHaveLength(1); // the Review queue's manual pull may still take it (as on main)
     // Next week the problem is reviewed normally again.
     expect(getReviewQueue(db, at(NEXT_MON, 9)).dueNow.every((r) => !r.waitsForWeekend)).toBe(true);
+  });
+});
+
+describe("time already spent today", () => {
+  it("is exact for the fit check and rounded only for display", () => {
+    const db = freshDb();
+    budgetPlan(db, 90, 1);
+    const v = getTodayView(db, at(MON, 8));
+    solve(db, openNew(v).slice(0, 1), MON, "independent", 0.4); // 24 seconds
+    const used = usedMinutesToday(db, MON, TZ, loadEstimator(db));
+    expect(used.done).toBe(0);
+    expect(used.total).toBeCloseTo(used.planned + 0.4);
   });
 });
