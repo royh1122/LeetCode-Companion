@@ -135,6 +135,24 @@ body {
 .dark .hljs-number, .dark .hljs-literal { color: #f0b46a; }
 .dark .hljs-title, .dark .hljs-title.function_ { color: #8cb8ff; }
 
+/* Sidebar as an icon rail on a wide screen (set before first paint from localStorage "lcc-nav").
+   Narrow screens always use the full slide-in menu. Labels stay readable to screen readers. */
+.nav-show-rail { display: none; }
+@media (min-width: 768px) {
+  html[data-nav="rail"] #main-nav { width: 3.5rem; }
+  html[data-nav="rail"] #main-nav .nav-hide-rail { display: none; }
+  html[data-nav="rail"] #main-nav .nav-show-rail { display: block; }
+  html[data-nav="rail"] #main-nav .nav-label {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+  }
+  html[data-nav="rail"] #main-nav .nav-head { justify-content: center; padding: 0; }
+  html[data-nav="rail"] #main-nav .nav-rail-toggle { margin: 0; }
+  html[data-nav="rail"] #main-nav nav a,
+  html[data-nav="rail"] #main-nav a[href="/settings#extension"] { justify-content: center; padding-left: 0; padding-right: 0; }
+  html[data-nav="rail"] #main-nav [role="radiogroup"] { flex-direction: column; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }

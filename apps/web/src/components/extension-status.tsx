@@ -27,9 +27,9 @@ export function ExtensionStatus() {
           ? "Extension connected"
           : `Extension last seen ${relativeTime(seen)}`;
   return (
-    <Link href="/settings#extension" className="flex items-center gap-2 rounded-md px-1 py-1 text-xs text-muted hover:text-fg">
+    <Link href="/settings#extension" title={label} className="flex items-center gap-2 rounded-md px-1 py-1 text-xs text-muted hover:text-fg">
       <span className={cn("size-2 shrink-0 rounded-full", !online ? "bg-bad" : recent ? "bg-good" : "bg-surface-3 ring-1 ring-border-strong")} aria-hidden />
-      {label}
+      <span className="nav-label">{label}</span>
     </Link>
   );
 }

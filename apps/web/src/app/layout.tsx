@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   description: "Local-first LeetCode practice dashboard",
 };
 
-const themeScript = `(function(){try{var t=localStorage.getItem("lcc-theme");var d=t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.classList.add("dark")}catch(e){}})()`;
+const themeScript = `(function(){try{var t=localStorage.getItem("lcc-theme");var d=t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.classList.add("dark");if(localStorage.getItem("lcc-nav")==="rail")document.documentElement.dataset.nav="rail"}catch(e){}})()`;
 
 /** Read per request (never at build time), so it is the revision the page was rendered from. */
 async function CurrentRevision() {

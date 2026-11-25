@@ -1,6 +1,6 @@
 "use client";
 
-import { BarChart3, BookOpen, CalendarRange, History, ListTodo, Menu, RefreshCcw, Settings, X } from "lucide-react";
+import { BarChart3, BookOpen, CalendarRange, History, ListTodo, Menu, PanelLeftClose, PanelLeftOpen, RefreshCcw, Settings, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -26,6 +26,20 @@ export function Sidebar() {
   const [narrow, setNarrow] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const navRef = useRef<HTMLElement>(null);
+  // Wide screens: the sidebar can shrink to an icon rail. The choice lives on <html data-nav>
+  // (set before first paint from localStorage, so it doesn't flash) and CSS does the layout
+  // (globals.css); this state only keeps the button's label in step.
+  const [rail, setRailState] = useState(false);
+  useEffect(() => setRailState(document.documentElement.dataset.nav === "rail"), []);
+  const setRail = (on: boolean) => {
+    if (on) document.documentElement.dataset.nav = "rail";
+    else delete document.documentElement.dataset.nav;
+    try {
+      if (on) localStorage.setItem("lcc-nav", "rail");
+      else localStorage.removeItem("lcc-nav");
+    } catch {}
+    setRailState(on);
+  };
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 767.98px)");
     const update = () => setNarrow(mq.matches);
@@ -69,9 +83,21 @@ export function Sidebar() {
           open ? "translate-x-0" : "-translate-x-full",
         )}
       >
-        <div className="flex h-14 items-center gap-2 pl-14 pr-4 md:pl-4">
-          <div className="grid size-6 place-items-center rounded-md bg-accent font-mono text-[11px] font-bold text-accent-fg">lc</div>
-          <span className="text-sm font-semibold tracking-tight">LeetCode Companion</span>
+        <div className="nav-head flex h-14 items-center gap-2 pl-14 pr-4 md:pl-4">
+          <div className="nav-hide-rail grid size-6 place-items-center rounded-md bg-accent font-mono text-[11px] font-bold text-accent-fg">lc</div>
+          <span className="nav-hide-rail text-sm font-semibold tracking-tight">LeetCode Companion</span>
+          <button
+            type="button"
+            aria-controls="main-nav"
+            className="nav-rail-toggle ml-auto hidden rounded-md p-1 text-muted hover:bg-surface-2 hover:text-fg md:inline-flex"
+            aria-label={rail ? "Expand sidebar" : "Collapse sidebar to icons"}
+            title={rail ? "Expand sidebar" : "Collapse sidebar"}
+            onClick={() => setRail(!rail)}
+          >
+            {/* Both icons render; CSS shows the right one from the first paint. */}
+            <PanelLeftClose className="nav-hide-rail size-4" />
+            <PanelLeftOpen className="nav-show-rail size-4" />
+          </button>
         </div>
         <nav className="flex-1 space-y-0.5 px-2 py-2" aria-label="Main">
           {NAV.map(({ href, label, icon: Icon }) => (
@@ -79,14 +105,15 @@ export function Sidebar() {
               key={href}
               href={href}
               onClick={() => setOpen(false)}
+              title={rail ? label : undefined}
               aria-current={isActive(href) ? "page" : undefined}
               className={cn(
                 "flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm transition-colors",
                 isActive(href) ? "bg-surface-2 font-medium text-fg" : "text-muted hover:bg-surface-2 hover:text-fg",
               )}
             >
-              <Icon className="size-4" />
-              {label}
+              <Icon className="size-4 shrink-0" />
+              <span className="nav-label">{label}</span>
             </Link>
           ))}
         </nav>
