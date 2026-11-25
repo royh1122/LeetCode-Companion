@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_MASTERY_SETTINGS, DEFAULT_PLAN_SETTINGS, DEFAULT_SRS_SETTINGS, addDays, weekdayOf, type PlanSettings } from "@lcc/shared";
-import { awaitingWeekendReview, computeMastery, computeNextReview, cumulativeNewShare, dayNewShare, forecast, newQuestionPull, planDay, rankDueReviews, weekendReviewTarget, weeklyNewTarget, type PlanDayInput } from "../src";
+import { DEFAULT_MASTERY_SETTINGS, DEFAULT_PLAN_SETTINGS, DEFAULT_SRS_SETTINGS, addDays, weekdayOf, type Outcome, type PlanSettings } from "@lcc/shared";
+import { awaitingWeekendReview, catchUpReviews, computeMastery, computeNextReview, cumulativeNewShare, dayNewShare, forecast, newQuestionPull, planDay, rankDueReviews, weekendReviewTarget, weeklyNewTarget, type PlanDayInput } from "../src";
 
 const MON = "2026-11-09";
 
@@ -166,10 +166,14 @@ describe("planDay", () => {
   });
   it("SRS: only the cohort waits for the weekend review; anything else practised this week is reviewed normally", () => {
     const tue = addDays(MON, 1);
-    const due = (problemId: number) => ({ problemId, nextDueDate: tue, intervalDays: 1, lapses: 0, lastOutcome: "failed" as const, firstPracticedDate: MON });
+    const due = (problemId: number, lastOutcome: Outcome = "struggled") => ({ problemId, nextDueDate: tue, intervalDays: 1, lapses: 0, lastOutcome, firstPracticedDate: MON });
     const pick = (over: Partial<PlanDayInput>) => planDay(input({ today: tue, allocated: { newQuestions: true, srs: false }, dueReviews: [due(1), due(2)], ...over })).createSrs;
     // 1 was a plan question finished Monday (the weekend review covers it); 2 was free practice on Monday.
     expect(pick({ cohort: [{ problemId: 1, completedDate: MON }] })).toEqual([2]);
+    // A weak result (failed or hints) isn't held: it gets its next-day review as well.
+    for (const o of ["failed", "hints"] as const) {
+      expect(pick({ dueReviews: [due(1, o), due(2)], cohort: [{ problemId: 1, completedDate: MON }] }).sort()).toEqual([1, 2]);
+    }
     // Once its weekend review was given (done Saturday, failed again → due Sunday), it is reviewed normally.
     const sun = addDays(MON, 6);
     const dueSun = (problemId: number) => ({ ...due(problemId), nextDueDate: sun });
@@ -180,6 +184,28 @@ describe("planDay", () => {
     expect(awaitingWeekendReview(satOnly, sat, [{ problemId: 1, completedDate: sat }, { problemId: 2, completedDate: tue }], new Set())).toEqual(new Set([2]));
     // Last week's questions never wait.
     expect(awaitingWeekendReview(DEFAULT_PLAN_SETTINGS, tue, [{ problemId: 3, completedDate: addDays(MON, -3) }], new Set())).toEqual(new Set());
+  });
+  it("catch-up: last week's never-assigned mandatory reviews, up to the last review day's target", () => {
+    const lw = (cohort: [number, string][], assigned: number[] = []) => ({
+      weekStart: MON,
+      cohort: cohort.map(([problemId, completedDate]) => ({ problemId, completedDate })),
+      reviewAssigned: new Set(assigned),
+    });
+    const sun = addDays(MON, 6);
+    // Sunday is "rest" (no limit): everything finished before Sunday, minus what was assigned or is open.
+    expect(catchUpReviews(DEFAULT_PLAN_SETTINGS, MON, lw([[1, MON], [2, addDays(MON, 2)], [3, sun]], [2]), new Set())).toEqual([1]);
+    expect(catchUpReviews(DEFAULT_PLAN_SETTINGS, MON, lw([[1, MON]]), new Set([1]))).toEqual([]);
+    // Saturday only, quota 2: at most 2 that week in total.
+    const satOnly: PlanSettings = { ...DEFAULT_PLAN_SETTINGS, reviewDays: [{ weekday: 6, quota: 2 }] };
+    expect(catchUpReviews(satOnly, MON, lw([[1, MON], [2, MON], [3, MON]], [1]), new Set())).toEqual([2]);
+    // No review days, or the plan started after last week's review day: nothing.
+    expect(catchUpReviews({ ...DEFAULT_PLAN_SETTINGS, reviewDays: [] }, MON, lw([[1, MON]]), new Set())).toEqual([]);
+    expect(catchUpReviews(DEFAULT_PLAN_SETTINGS, addDays(MON, 7), lw([[1, MON]]), new Set())).toEqual([]);
+    // planDay places them first, so they aren't also spaced picks.
+    const nextMon = addDays(MON, 7);
+    const r = planDay(input({ today: nextMon, allocated: { newQuestions: true, srs: false }, lastWeek: lw([[1, MON]]), dueReviews: [{ problemId: 1, nextDueDate: nextMon, intervalDays: 1, lapses: 0, lastOutcome: "failed", firstPracticedDate: MON }] }));
+    expect(r.createCatchUpReview).toEqual([1]);
+    expect(r.createSrs).toEqual([]);
   });
   it("weekend review: a cohort problem already on the list doesn't use up a slot", () => {
     const sat = addDays(MON, 5);

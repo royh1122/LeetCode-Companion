@@ -18,6 +18,7 @@ The first time the dashboard is opened on a day, the scheduler runs these steps.
    - Each review day has a quota (default Sat 12, Sun "rest"). The target is cumulative, so if Saturday was missed, Sunday includes Saturday's share.
    - A problem gets at most one weekend review per cohort week (enforced by a unique index).
    - Unfinished mandatory reviews carry over until done, skipped or rescheduled.
+   - **Missed review days are caught up.** If a week's review days pass without the dashboard being opened (or a later review day is missed), the cohort reviews that were never assigned land on the next day it is opened, marked "Last week's review". They follow the same cumulative target as the last review day, so with Sunday at "rest" that is the whole cohort. Only the previous week is caught up.
 3. **New questions.** These are pulled from the top of the queue once per day (recorded in `plan_days`). How many is set by the weekly target (below): at most the day's share, `newPerWeekday[weekday]` (less on a light day, none on a skipped day).
    - **Backlog policy (default):** carried-over unfinished new questions, and new questions rescheduled onto today from an earlier day, take today's slots, so the open new list never exceeds one day's quota. Missed days don't create debt, and your queue position only moves when questions are actually assigned. Only the active plan's questions count: an archived plan's leftovers don't shrink a new plan's days.
    - **Overlap policy (default `skip_practiced`):** a queue problem you already completed a session for (e.g. from an earlier list) is marked *skipped as practiced* instead of consuming quota. Use **Practice as new** on the Study plan page, or **Restart as new** on a question page, to opt in.
@@ -28,6 +29,7 @@ The first time the dashboard is opened on a day, the scheduler runs these steps.
    They are capped at `srsDailyCap` (default 5) or `srsReviewDayCap` on review days (default 3). The rest wait in the **Review queue**, where you can pull more into today. Excluded are:
    - problems with any open assignment, so a problem never has two tasks at once;
    - this week's cohort that hasn't had its weekend review yet, while a review day after the day it was finished is still ahead, because the weekend review covers them. Anything else practised this week (free practice, a logged attempt, a question finished on the last review day) is reviewed normally.
+   - Exception: a cohort question whose last result was **failed or needed hints** is not held. It gets its next-day spaced review like anything else, and it still gets its weekend review: the two are separate.
 
 ## Weekly target and working ahead
 
@@ -70,10 +72,10 @@ Off by default. When it's on (Study plan → Daily time budget), each day is fil
 
 ## Fixed weekend review vs. adaptive SRS
 
-Both are kept and displayed in separate sections:
+Both are kept. On the dashboard they share one **Reviews** card, weekly reviews first, each row tagged *Weekly* or *Spaced*. The **New questions** card is hidden on a day with nothing in it and nothing more to add (with the time budget on, "I have more time" moves to the Reviews card).
 
 - A mandatory review *is* a review. Completing it updates spaced-repetition state like any other session.
-- While a new problem's weekend review is pending, its SRS due date is ignored, so there is no double booking.
+- While a new problem waits for its weekend review, its SRS due date is ignored, so there is no double booking (except after a failed or hints result, see SRS reviews above).
 - If a problem has both an open weekend review and is SRS-due, only the weekend review appears.
 - Finishing any session also completes every other open task for that problem due by that day. That includes a new question assigned after the session started (for example, the problem was opened on LeetCode before the dashboard allocated the day).
 

@@ -4,7 +4,7 @@ A local-first study dashboard for working through LeetCode question lists you ch
 
 You keep solving on LeetCode. The dashboard handles everything around it:
 
-- **Today**: new questions, mandatory weekend reviews and spaced-repetition reviews, shown in three separate sections.
+- **Today**: new questions, and one reviews list holding the mandatory weekly reviews and spaced-repetition reviews, each tagged.
 - **Sessions**: each attempt gets its own timer, notes, submissions, reflection and next-review decision. A problem is never "done forever."
 - **Extension**: detects the problem you're on, binds the tab to your session, captures Submit/Run results, and lets you take notes and finish from a side panel.
 - **History and analytics**: per-question timelines, code diffs between attempts, topic breakdowns, mastery, and backlog trends.

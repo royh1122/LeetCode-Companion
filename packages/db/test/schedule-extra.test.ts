@@ -402,3 +402,52 @@ describe("duplicate finish: dashboard first, then the extension's session.finish
     expect(getTodayView(db, at(MON, 12)).progress.weekNewDone).toBe(2);
   });
 });
+
+describe("missed review days are caught up", () => {
+  function finishWeek(db: Db) {
+    const done: number[] = [];
+    for (const d of [MON, TUE, WED, THU, FRI]) {
+      const v = getTodayView(db, at(d, 8)).sections.newQuestions;
+      done.push(...ids(v));
+      solve(db, v, d);
+    }
+    return done;
+  }
+  const lastWeekReviews = (db: Db) =>
+    db.select().from(schema.assignments).where(eq(schema.assignments.type, "weekend_review")).all().filter((r) => r.cohortWeek === MON);
+
+  it("a weekend never opened: the whole cohort lands on the next day opened, once, under last week", () => {
+    const db = freshDb();
+    newPlan(db);
+    const done = finishWeek(db);
+    const mon = getTodayView(db, at(NEXT_MON, 8));
+    expect(new Set(ids(mon.sections.mandatory))).toEqual(new Set(done));
+    expect(mon.sections.mandatory.every((i) => i.assignment.note === "Last week's review")).toBe(true);
+    // Not also picked as spaced reviews, and not duplicated on a second load.
+    for (const pid of ids(mon.sections.srs)) expect(done).not.toContain(pid);
+    expect(getTodayView(db, at(NEXT_MON, 12)).sections.mandatory).toHaveLength(25);
+    expect(lastWeekReviews(db)).toHaveLength(25);
+  });
+
+  it("Saturday opened, Sunday missed: Sunday's share is caught up and Saturday's unfinished ones carry over", () => {
+    const db = freshDb();
+    newPlan(db);
+    finishWeek(db);
+    const sat = getTodayView(db, at(SAT, 8)).sections.mandatory;
+    expect(sat).toHaveLength(12);
+    solve(db, sat.slice(0, 2), SAT, "independent", 9);
+    const mon = getTodayView(db, at(NEXT_MON, 8)).sections.mandatory.filter(isOpen);
+    expect(mon).toHaveLength(10 + 13);
+    expect(mon.filter((i) => i.carriedOver)).toHaveLength(10);
+    expect(lastWeekReviews(db)).toHaveLength(25);
+  });
+
+  it("a weekend fully reviewed adds nothing on Monday", () => {
+    const db = freshDb();
+    newPlan(db);
+    finishWeek(db);
+    solve(db, getTodayView(db, at(SAT, 8)).sections.mandatory, SAT, "independent", 9);
+    solve(db, getTodayView(db, at(SUN, 8)).sections.mandatory, SUN, "independent", 9);
+    expect(getTodayView(db, at(NEXT_MON, 8)).sections.mandatory).toHaveLength(0);
+  });
+});

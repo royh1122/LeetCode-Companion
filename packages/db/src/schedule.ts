@@ -8,8 +8,10 @@ import {
   rankDueReviews,
   srsPriority,
   studyWeekNumber,
+  weakProblemIds,
   weeklyNewTarget,
   type DayAdjustments,
+  type LastWeekCohort,
   type DayBudget,
   type DueReview,
   type Estimate,
@@ -124,6 +126,26 @@ function weekCohort(db: Db, today: LocalDate, opts: { inclusive?: boolean } = {}
     .map((r) => ({ problemId: r.problemId, completedDate: r.completedDate! }));
 }
 
+/** Last week's cohort (all new questions completed that week) and its weekend reviews, for catch-up. */
+function lastWeekCohort(db: Db, today: LocalDate): LastWeekCohort {
+  const weekStart = addDays(startOfWeek(today), -7);
+  const cohort = db
+    .select({ problemId: assignments.problemId, completedDate: assignments.completedDate })
+    .from(assignments)
+    .where(
+      and(
+        eq(assignments.type, "new"),
+        eq(assignments.status, "completed"),
+        gte(assignments.completedDate, weekStart),
+        lt(assignments.completedDate, startOfWeek(today)),
+      ),
+    )
+    .orderBy(asc(assignments.completedAt))
+    .all()
+    .map((r) => ({ problemId: r.problemId, completedDate: r.completedDate! }));
+  return { weekStart, cohort, reviewAssigned: weekReviewAssignedFor(db, weekStart) };
+}
+
 /** Today's time-budget inputs for `planDay` (the plan has a time budget). */
 function dayBudgetFor(db: Db, plan: ParsedPlan, today: LocalDate, timeZone: string, weekAssigned: number): DayBudget {
   const tb = plan.settings.timeBudget!;
@@ -185,6 +207,7 @@ export function ensureSchedule(db: Db, now = Date.now()): { changed: boolean; to
       weekReviewAssigned,
       cohort,
       dueReviews: dueReviewsAsOf(tx, today),
+      lastWeek: lastWeekCohort(tx, today),
       week: { cumShare: cumulativeNewShare(plan.settings, today, adj), assignedBefore: counts.before, ownToday: counts.ownToday },
       lightNewQuota: adj.lightDays!.get(today) ?? null,
       // Only needed while a part of the day is still to allocate (mandatory reviews pick the same either way).
@@ -209,6 +232,7 @@ export function ensureSchedule(db: Db, now = Date.now()): { changed: boolean; to
           .run();
       }
     };
+    create(result.createCatchUpReview, "weekend_review", addDays(weekStart, -7), "Last week's review");
     create(result.createWeekendReview, "weekend_review", weekStart, null);
     create(result.createNew, "new", weekStart, null);
     create(result.createSrs, "srs_review", null, null);
@@ -236,7 +260,13 @@ export function ensureSchedule(db: Db, now = Date.now()): { changed: boolean; to
         .run();
     }
     changed =
-      result.expireSrsIds.length + result.skipPracticedQueue.length + result.createNew.length + result.createSrs.length + result.createWeekendReview.length > 0;
+      result.expireSrsIds.length +
+        result.skipPracticedQueue.length +
+        result.createNew.length +
+        result.createSrs.length +
+        result.createWeekendReview.length +
+        result.createCatchUpReview.length >
+      0;
   });
   writeDailySnapshot(db, today, now);
   if (changed) bumpRevision(db);
@@ -515,10 +545,10 @@ export function getReviewQueue(db: Db, now = Date.now()) {
   // Reviews that may be done early: due within EARLY_REVIEW_DAYS, not on a list yet, and not
   // waiting for this week's mandatory review (that review covers them).
   const plan = getActivePlan(db);
-  // Same rule as the daily picks; questions finished today count too (a later review day covers them).
+  // Same rule as the daily picks (weak results aren't held); questions finished today count too.
   const waits =
     plan && plan.status === "active"
-      ? awaitingWeekendReview(plan.settings, today, weekCohort(db, today, { inclusive: true }), weekReviewAssignedFor(db, startOfWeek(today)))
+      ? awaitingWeekendReview(plan.settings, today, weekCohort(db, today, { inclusive: true }), weekReviewAssignedFor(db, startOfWeek(today)), weakProblemIds(due))
       : new Set<number>();
   const early = due
     .filter((d) => d.nextDueDate > today && d.nextDueDate <= addDays(today, EARLY_REVIEW_DAYS))

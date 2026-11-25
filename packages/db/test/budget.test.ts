@@ -308,9 +308,9 @@ describe("Review queue and the weekend review", () => {
   it("this week's cohort is marked covered and left out of \"I have more time\", but can still be pulled by hand", () => {
     const db = freshDb();
     createPlan(db, { startDate: MON, timeZone: TZ }, at(MON, 7));
-    // Finished with hints on Monday → due Tuesday, but Saturday's review covers it.
-    solve(db, openNew(getTodayView(db, at(MON, 8))).slice(0, 1), MON, "hints", 10);
-    const q = getReviewQueue(db, at(TUE, 9));
+    // Struggled on Monday → due Thursday, but Saturday's review covers it.
+    solve(db, openNew(getTodayView(db, at(MON, 8))).slice(0, 1), MON, "struggled", 10);
+    const q = getReviewQueue(db, at(addDays(MON, 3), 9));
     expect(q.dueNow.some((r) => r.waitsForWeekend)).toBe(true);
     expect(q.autoPullable).toHaveLength(0); // "I have more time" leaves it for the review day
     expect(q.pullableNow).toHaveLength(1); // the Review queue's manual pull may still take it (as on main)

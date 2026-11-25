@@ -122,6 +122,20 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const openSessions = v.openSessions.map((s) => ({ s, p: getProblemById(d, s.problemId)! }));
   const interruptedIds = new Set(v.interrupted.map((s) => s.id));
   const showPatterns = getAppSettings(d).showPatterns;
+  // Weekly (mandatory) reviews first: they're fixed; spaced ones follow in priority order.
+  const reviews = [...sections.mandatory, ...sections.srs];
+  const doMore =
+    v.weekNew && v.plan.status === "active" && !v.notStartedYet ? (
+      v.time ? (
+        <DoMoreMinutes remainingNew={v.weekNew.remaining} />
+      ) : (
+        <DoMoreToday remaining={v.weekNew.remaining} behind={v.weekNew.behind} lightens={v.weekNew.lightens} />
+      )
+    ) : null;
+  // The New card only shows when it has something: questions, a skipped/paused note, or room to do more.
+  // "I have more time" (time budget) also adds reviews, so it moves to the Reviews card instead.
+  const showNew =
+    sections.newQuestions.length > 0 || v.isSkipped || v.plan.status === "paused" || (!v.time && doMore != null && (v.weekNew?.remaining ?? 0) > 0);
 
   return (
     <div className="space-y-6">
@@ -238,41 +252,39 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         </Card>
       ) : null}
 
+      {showNew ? (
+        <Section
+          title="New questions"
+          description="First encounters from your plan queue, plus anything you added."
+          items={sections.newQuestions}
+          today={v.today}
+          showPatterns={showPatterns}
+          accent="var(--series-1)"
+          actions={doMore}
+          empty={v.isSkipped ? "You skipped today — your place in the queue is kept." : v.plan.status === "paused" ? "Plan is paused." : "No new questions today."}
+        />
+      ) : null}
       <Section
-        title="New questions"
-        description="First encounters from your plan queue, plus anything you added."
-        items={sections.newQuestions}
-        today={v.today}
-        showPatterns={showPatterns}
-        accent="var(--series-1)"
-        actions={
-          v.weekNew && v.plan.status === "active" && !v.notStartedYet ? (
-            v.time ? (
-              <DoMoreMinutes remainingNew={v.weekNew.remaining} />
-            ) : (
-              <DoMoreToday remaining={v.weekNew.remaining} behind={v.weekNew.behind} lightens={v.weekNew.lightens} />
-            )
-          ) : null
+        title="Reviews"
+        description={
+          v.time
+            ? "Weekly reviews of this week's questions, then spaced reviews due today, weakest and most overdue first, as many as fit your minutes."
+            : "Weekly reviews of this week's questions, then spaced reviews due today, weakest and most overdue first (capped per day)."
         }
-        empty={v.isReviewDay ? "No new questions on review days." : v.isSkipped ? "You skipped today — your place in the queue is kept." : v.plan.status === "paused" ? "Plan is paused." : "No new questions today."}
-      />
-      <Section
-        title="Mandatory reviews"
-        description="Fixed review of this week's cohort — separate from adaptive reviews."
-        items={sections.mandatory}
+        items={reviews}
         today={v.today}
         showPatterns={showPatterns}
         accent="var(--series-2)"
-        empty={v.isReviewDay ? "This week's cohort is fully assigned." : "Mandatory reviews happen on review days (Saturday & Sunday by default)."}
-      />
-      <Section
-        title="Spaced-repetition reviews"
-        description={v.time ? "Adaptive reviews due today, weakest and most overdue first, as many as fit your minutes." : "Adaptive reviews due today, weakest and most overdue first (capped per day)."}
-        items={sections.srs}
-        today={v.today}
-        showPatterns={showPatterns}
-        accent="var(--series-3)"
-        empty={v.lightDay != null && v.backlog.due ? "Light day: no reviews picked automatically. They stay due — pull some from the Review queue if you have time." : v.backlog.due ? (v.time ? "No more due reviews fit today's minutes, or they're already scheduled. Use “I have more time” or the Review queue to add some." : "Today's cap is reached or the remaining due reviews are already scheduled. See the Review queue to pull more.") : "Nothing due. Nice."}
+        actions={showNew ? null : doMore}
+        empty={
+          v.lightDay != null && v.backlog.due
+            ? "Light day: no reviews picked automatically. They stay due — pull some from the Review queue if you have time."
+            : v.backlog.due
+              ? v.time
+                ? "No more due reviews fit today's minutes, or they're already scheduled. Use “I have more time” or the Review queue to add some."
+                : "Today's cap is reached or the remaining due reviews are already scheduled. See the Review queue to pull more."
+              : "Nothing due. Nice."
+        }
       />
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">

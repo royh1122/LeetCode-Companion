@@ -174,7 +174,7 @@ describe("scheduling edge cases", () => {
     expect(getTodayView(db, at(addDays(MON, 5), 8)).sections.mandatory.map((i) => i.problem.id)).toEqual([first.problemId]);
   });
 
-  it("only this week's plan questions wait for the weekend review; free practice is reviewed the next day", () => {
+  it("only this week's plan questions wait for the weekend review, unless failed; free practice is reviewed the next day", () => {
     const db = freshDb();
     const plan = createPlan(db, { startDate: MON, timeZone: TZ }, at(MON, 8));
     const mon = getTodayView(db, at(MON, 8)).sections.newQuestions;
@@ -183,7 +183,8 @@ describe("scheduling edge cases", () => {
     const other = pendingQueue(db, plan.id).at(-1)!.problemId;
     logManualAttempt(db, { problemId: other, date: MON, outcome: "failed" });
     const tue = getTodayView(db, at(TUE, 8));
-    expect(tue.sections.srs.map((i) => i.problem.id)).toEqual([other]);
+    // A failed plan question isn't held for the weekend review: it gets its next-day review too.
+    expect(new Set(tue.sections.srs.map((i) => i.problem.id))).toEqual(new Set([mon[0]!.problem.id, other]));
     // The early-review list follows the same rule.
     const db2 = freshDb();
     createPlan(db2, { startDate: MON, timeZone: TZ }, at(MON, 8));
@@ -600,7 +601,8 @@ describe("flexible weekly plan", () => {
     const inThree = q[q.length - 2]!.problemId;
     logManualAttempt(db, { problemId: inTwo, date: addDays(MON, -5), outcome: "independent" });
     logManualAttempt(db, { problemId: inThree, date: addDays(MON, -4), outcome: "independent" });
-    solveAt(db, open(getTodayView(db, at(MON, 8))), MON, 9, "failed"); // due tomorrow, but in this week's cohort
+    solveAt(db, open(getTodayView(db, at(MON, 8))), MON, 9, "struggled"); // due Thursday, in this week's cohort
+    expect(getReviewQueue(db, at(TUE, 10)).earlyAvailable).toEqual([inTwo, inThree]); // the cohort (due Thursday) waits for Saturday
     expect(getReviewQueue(db, at(MON, 10)).earlyAvailable).toEqual([inTwo]);
     expect(pullMoreReviews(db, 5, at(MON, 10), { early: true })).toBe(1);
     const early = getTodayView(db, at(MON, 10)).sections.srs.find((i) => i.problem.id === inTwo)!;

@@ -27,6 +27,15 @@ export function QuestionRow({ item, today, showPatterns }: { item: TodayItem; to
             <DifficultyBadge d={p.difficulty} />
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted">
+            {a.type === "weekend_review" ? (
+              <Badge tone="accent" title="Weekly review of the questions you finished this week">
+                Weekly
+              </Badge>
+            ) : a.type === "srs_review" ? (
+              <Badge tone="outline" title="Spaced-repetition review: due by its own schedule">
+                Spaced
+              </Badge>
+            ) : null}
             {showPatterns && p.patterns[0] ? <span>{p.patterns[0]}</span> : null}
             {item.carriedOver && !done ? <Badge tone="warn">Carried over · {item.daysOverdue}d</Badge> : null}
             {item.urgency === "overdue" ? <Badge tone="warn">Overdue {item.daysOverdue}d</Badge> : null}

@@ -121,6 +121,8 @@ export interface PlanDayInput {
   cohort: { problemId: number; completedDate: LocalDate }[];
   /** Problems whose SRS due date ≤ today. */
   dueReviews: DueReview[];
+  /** Last week's cohort: its never-assigned mandatory reviews are caught up today. Omitted = none. */
+  lastWeek?: LastWeekCohort;
   /**
    * Weekly-target accounting. Omitted = plain daily quota (no week cap).
    * `cumShare` is the sum of this week's day shares through today.
@@ -156,6 +158,8 @@ export interface DayBudget {
 export interface PlanDayResult {
   createNew: number[];
   createWeekendReview: number[];
+  /** Last week's mandatory reviews its review days never assigned (cohort week = last week). */
+  createCatchUpReview: number[];
   createSrs: number[];
   expireSrsIds: number[];
   /** Queue items to mark as already practiced (overlap policy). */
@@ -189,19 +193,21 @@ export function hasUpcomingReviewDay(settings: PlanSettings, today: LocalDate): 
  * a review day of this week that is after the day they were finished and not before today.
  * Only these wait for the weekend review instead of getting a spaced-repetition pick; anything
  * else practised this week (free practice, a review, a question finished on the last review day)
- * is reviewed normally.
+ * is reviewed normally. Problems in `weak` (last result failed or needed hints) are never held:
+ * they get their next-day spaced review and still keep their place in the weekend review.
  */
 export function awaitingWeekendReview(
   settings: PlanSettings,
   today: LocalDate,
   cohort: readonly { problemId: number; completedDate: LocalDate }[],
   weekReviewAssigned: ReadonlySet<number>,
+  weak: ReadonlySet<number> = new Set(),
 ): Set<number> {
   const idx = mondayIndex(today);
   const weekStart = startOfWeek(today);
   const out = new Set<number>();
   for (const c of cohort) {
-    if (weekReviewAssigned.has(c.problemId) || c.completedDate < weekStart) continue;
+    if (weekReviewAssigned.has(c.problemId) || weak.has(c.problemId) || c.completedDate < weekStart) continue;
     const done = mondayIndex(c.completedDate);
     if (settings.reviewDays.some((r) => {
       const day = (r.weekday + 6) % 7;
@@ -209,6 +215,44 @@ export function awaitingWeekendReview(
     })) out.add(c.problemId);
   }
   return out;
+}
+
+/** A last result that needs a quick re-check: failed or needed hints. */
+export function isWeakOutcome(o: Outcome | null | undefined): boolean {
+  return o === "failed" || o === "hints";
+}
+
+/** Due problems whose last result was weak (see `isWeakOutcome`). */
+export function weakProblemIds(due: readonly DueReview[]): Set<number> {
+  return new Set(due.filter((r) => isWeakOutcome(r.lastOutcome)).map((r) => r.problemId));
+}
+
+/** Last week's cohort, for catching up mandatory reviews its review days never assigned. */
+export interface LastWeekCohort {
+  weekStart: LocalDate;
+  /** New questions completed that week, in completion order. */
+  cohort: { problemId: number; completedDate: LocalDate }[];
+  /** Problems that got a weekend review for that week (any status). */
+  reviewAssigned: ReadonlySet<number>;
+}
+
+/**
+ * Mandatory reviews last week should have had but never got (its review days passed without the
+ * dashboard being opened): the cohort finished before the week's last review day, up to that
+ * day's cumulative target. They land on the first day allocated after that week.
+ */
+export function catchUpReviews(settings: PlanSettings, startDate: LocalDate, lw: LastWeekCohort, open: ReadonlySet<number>): number[] {
+  if (!settings.reviewDays.length) return [];
+  const lastIdx = Math.max(...settings.reviewDays.map((r) => (r.weekday + 6) % 7));
+  const lastReviewDate = addDays(lw.weekStart, lastIdx);
+  if (lastReviewDate < startDate) return [];
+  const available = lw.cohort
+    .filter((c) => c.completedDate >= lw.weekStart && c.completedDate < lastReviewDate)
+    .filter((c) => !lw.reviewAssigned.has(c.problemId))
+    .filter((c, i, arr) => arr.findIndex((x) => x.problemId === c.problemId) === i)
+    .filter((c) => !open.has(c.problemId));
+  const n = Math.max(0, Math.min(available.length, weekendReviewTarget(settings, lastReviewDate) - lw.reviewAssigned.size));
+  return available.slice(0, n).map((c) => c.problemId);
 }
 
 export function srsPriority(r: DueReview, today: LocalDate): number {
@@ -233,6 +277,7 @@ export function planDay(input: PlanDayInput): PlanDayResult {
   const result: PlanDayResult = {
     createNew: [],
     createWeekendReview: [],
+    createCatchUpReview: [],
     createSrs: [],
     expireSrsIds: [],
     skipPracticedQueue: [],
@@ -248,6 +293,14 @@ export function planDay(input: PlanDayInput): PlanDayResult {
   const expired = new Set(result.expireSrsIds);
   const openByProblem = new Set(input.openAssignments.filter((a) => !expired.has(a.id)).map((a) => a.problemId));
   const claim = (pid: number) => openByProblem.add(pid);
+
+  // 0. Last week's mandatory reviews that never got assigned (its review days were missed).
+  if (input.lastWeek) {
+    for (const pid of catchUpReviews(s, plan.startDate, input.lastWeek, openByProblem)) {
+      result.createCatchUpReview.push(pid);
+      claim(pid);
+    }
+  }
 
   // 1. Mandatory cohort review (fixed). Idempotent via the cumulative target.
   if (isReviewDay(s, today)) {
@@ -298,8 +351,9 @@ export function planDay(input: PlanDayInput): PlanDayResult {
 
   // 3. Adaptive SRS reviews, once per day, capped.
   if (!input.allocated.srs) {
-    // This week's cohort is covered by the upcoming mandatory review — don't double-book it.
-    const waits = awaitingWeekendReview(s, today, input.cohort, input.weekReviewAssigned);
+    // This week's cohort is covered by the upcoming mandatory review — don't double-book it,
+    // except weak results (failed/hints), which get their next-day review too.
+    const waits = awaitingWeekendReview(s, today, input.cohort, input.weekReviewAssigned, weakProblemIds(input.dueReviews));
     // A light day picks no reviews: they stay due (and show as overdue tomorrow), nothing is postponed.
     const cap = input.lightNewQuota != null ? 0 : isReviewDay(s, today) ? s.srsReviewDayCap : s.srsDailyCap;
     const candidates = input.dueReviews.filter((r) => {
@@ -332,6 +386,7 @@ export function planDayBudget(input: PlanDayInput, b: DayBudget): PlanDayResult 
   const result: PlanDayResult = {
     createNew: [],
     createWeekendReview: [],
+    createCatchUpReview: [],
     createSrs: [],
     expireSrsIds: [],
     skipPracticedQueue: [],
@@ -346,6 +401,15 @@ export function planDayBudget(input: PlanDayInput, b: DayBudget): PlanDayResult 
   const openByProblem = new Set(input.openAssignments.filter((a) => !expired.has(a.id)).map((a) => a.problemId));
   const claim = (pid: number) => openByProblem.add(pid);
   let used = b.usedMinutes;
+
+  // 0. Last week's missed mandatory reviews, like the count-based day; they only use up minutes.
+  if (input.lastWeek) {
+    for (const pid of catchUpReviews(s, plan.startDate, input.lastWeek, openByProblem)) {
+      result.createCatchUpReview.push(pid);
+      claim(pid);
+      used += b.cost(pid);
+    }
+  }
 
   // 1. Mandatory cohort review: same selection as the count-based day.
   if (isReviewDay(s, today)) {
@@ -417,7 +481,7 @@ export function planDayBudget(input: PlanDayInput, b: DayBudget): PlanDayResult 
 
   // 4. Spaced reviews that fit, in priority order; one longer than the whole day is never auto-picked.
   if (doSrs) {
-    const waits = awaitingWeekendReview(s, today, input.cohort, input.weekReviewAssigned);
+    const waits = awaitingWeekendReview(s, today, input.cohort, input.weekReviewAssigned, weakProblemIds(input.dueReviews));
     const candidates = input.dueReviews.filter((r) => r.nextDueDate <= today && !openByProblem.has(r.problemId) && !waits.has(r.problemId));
     for (const r of rankDueReviews(candidates, today)) {
       const c = b.cost(r.problemId);
