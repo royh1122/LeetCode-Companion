@@ -1,6 +1,6 @@
 import { AlertTriangle, CalendarOff, CheckCircle2, Coffee, Inbox, PauseCircle, PlayCircle } from "lucide-react";
 import Link from "next/link";
-import { getAppSettings, getProblemById, getSession, getTodayView, listStudyLists, type TodayItem } from "@lcc/db";
+import { getAppSettings, getProblemById, getSession, getTodayView, listStudyLists, type NewDayReason, type TodayItem } from "@lcc/db";
 import { builtInListsFor } from "@/lib/lists";
 import { OUTCOME_LABELS, diffDays, formatLocalDate, type Outcome } from "@lcc/shared";
 import { SetupPlanForm } from "@/components/setup-plan-form";
@@ -8,16 +8,54 @@ import { ImportListForm } from "@/components/import-list-form";
 import { PatternsToggle } from "@/components/patterns-toggle";
 import { QuestionRow } from "@/components/question-row";
 import { DoMoreMinutes, DoMoreToday, SkipTodayButton } from "@/components/plan-controls";
+import { GettingStarted, StartOneNowButton } from "@/components/today-start";
 import { Badge, Card, CardHeader, EmptyState, Progress, buttonVariants } from "@/components/ui";
 import { db } from "@/lib/server";
 import { relativeTime } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
-function Section({ title, description, items, today, showPatterns, empty, accent, actions }: { title: string; description: string; items: TodayItem[]; today: string; showPatterns: boolean; empty: string; accent?: string; actions?: React.ReactNode }) {
+/** "today", "tomorrow", or the weekday's name (within a week), else a short date. */
+function dayName(date: string, today: string): string {
+  const n = diffDays(today, date);
+  if (n === 0) return "today";
+  if (n === 1) return "tomorrow";
+  return n < 7 ? formatLocalDate(date, { weekday: "long" }) : formatLocalDate(date, { weekday: "long", month: "short", day: "numeric" });
+}
+
+function newDayReason(reason: NewDayReason, today: string): string {
+  switch (reason) {
+    case "not_study_day":
+      return `No new questions today: ${formatLocalDate(today, { weekday: "long" })} isn't a study day in your plan.`;
+    case "skipped":
+      return "You skipped today. Your place in the queue is kept.";
+    case "target_done":
+      return "You've already done this week's new questions.";
+    case "paused":
+      return "Your plan is paused.";
+    case "queue_empty":
+      return "You've been through all the questions in your lists.";
+    case "not_started":
+      return "Your plan hasn't started yet.";
+    default:
+      return "No new questions today.";
+  }
+}
+
+function Section({
+  id,
+  title,
+  description,
+  items,
+  today,
+  showPatterns,
+  empty,
+  accent,
+  actions,
+}: { id?: string; title: string; description: string; items: TodayItem[]; today: string; showPatterns: boolean; empty: React.ReactNode; accent?: string; actions?: React.ReactNode }) {
   const done = items.filter((i) => i.assignment.status === "completed").length;
   return (
-    <Card>
+    <Card id={id}>
       <CardHeader
         title={
           <span className="flex items-center gap-2">
@@ -38,7 +76,7 @@ function Section({ title, description, items, today, showPatterns, empty, accent
           ))}
         </ul>
       ) : (
-        <p className="px-4 py-5 text-xs text-muted">{empty}</p>
+        <div className="px-4 py-5 text-xs text-muted">{empty}</div>
       )}
     </Card>
   );
@@ -132,10 +170,27 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         <DoMoreToday remaining={v.weekNew.remaining} behind={v.weekNew.behind} lightens={v.weekNew.lightens} />
       )
     ) : null;
-  // The New card only shows when it has something: questions, a skipped/paused note, or room to do more.
+  // Why there are no new questions today, and when the next ones come (plain words, no jargon).
+  const ns = v.newStatus!;
+  const countDoMore = !v.time && doMore != null && (v.weekNew?.remaining ?? 0) > 0;
+  // "Start one now" where count-based Do more isn't offered (a full week, a day off, the time budget).
+  const startOne = ns.canStartOne && !countDoMore ? <StartOneNowButton again={sections.newQuestions.length > 0} variant={sections.newQuestions.length > 0 ? "ghost" : "primary"} /> : null;
+  const reasonText = ns.reason ? newDayReason(ns.reason, v.today) : null;
+  const nextText = ns.next
+    ? `Your next questions arrive ${dayName(ns.next.date, v.today)}: ${ns.next.upTo ? "up to " : ""}${ns.next.count} new.`
+    : ns.reason === "paused"
+      ? "Resume your plan on Study plan to get new questions again."
+      : ns.reason === "queue_empty"
+        ? "Import another list to keep going."
+        : null;
+  // Nothing at all to do today: one card that explains why, instead of two empty ones.
+  const emptyDay = !v.notStartedYet && ns.reason != null && reviews.length === 0 && openSessions.length === 0;
+  // The New card only shows when it has something: questions, a reason there are none, or room to do more.
   // "I have more time" (time budget) also adds reviews, so it moves to the Reviews card instead.
-  const showNew =
-    sections.newQuestions.length > 0 || v.isSkipped || v.plan.status === "paused" || (!v.time && doMore != null && (v.weekNew?.remaining ?? 0) > 0);
+  const showNew = sections.newQuestions.length > 0 || (ns.reason != null && !v.notStartedYet) || countDoMore || startOne != null;
+  const gs = v.gettingStarted;
+  const firstOpenNew = sections.newQuestions.find((i) => i.assignment.status === "pending" || i.assignment.status === "in_progress");
+  const showGettingStarted = !gs.hidden && !(gs.steps.list && gs.steps.plan && gs.steps.firstQuestion && gs.steps.extension);
 
   return (
     <div className="space-y-6">
@@ -207,6 +262,21 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         </div>
       </header>
 
+      {showGettingStarted ? (
+        <GettingStarted
+          steps={gs.steps}
+          firstQuestionAction={
+            firstOpenNew ? (
+              <a href="#new-questions" className="text-xs text-accent hover:underline">
+                Start →
+              </a>
+            ) : ns.canStartOne ? (
+              <StartOneNowButton variant="ghost" />
+            ) : null
+          }
+        />
+      ) : null}
+
       {openSessions.length ? (
         <Card className="divide-y divide-border">
           {openSessions.map(({ s, p }) => {
@@ -252,18 +322,69 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         </Card>
       ) : null}
 
-      {showNew ? (
-        <Section
-          title="New questions"
-          description="First encounters from your plan queue, plus anything you added."
-          items={sections.newQuestions}
-          today={v.today}
-          showPatterns={showPatterns}
-          accent="var(--series-1)"
-          actions={doMore}
-          empty={v.isSkipped ? "You skipped today — your place in the queue is kept." : v.plan.status === "paused" ? "Plan is paused." : "No new questions today."}
-        />
-      ) : null}
+      {emptyDay ? (
+        <Card id="new-questions">
+          <div className="space-y-3 px-5 py-7 text-center text-sm">
+            <p className="font-medium">{reasonText}</p>
+            <p className="text-muted">
+              {nextText}{" "}
+              {v.backlog.due ? (
+                <>
+                  Reviews that are due wait in the{" "}
+                  <Link href="/reviews" className="text-accent hover:underline">
+                    Review queue
+                  </Link>
+                  .
+                </>
+              ) : gs.steps.firstQuestion ? (
+                "Nothing to review today."
+              ) : (
+                "Nothing to review yet."
+              )}
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {startOne}
+              {countDoMore || v.time ? doMore : null}
+              {ns.reason === "not_study_day" ? (
+                <Link href="/plan" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+                  Change study days
+                </Link>
+              ) : null}
+              {ns.reason === "queue_empty" ? (
+                <Link href="/library" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+                  Import a list
+                </Link>
+              ) : null}
+            </div>
+          </div>
+        </Card>
+      ) : (
+        <>
+          {showNew ? (
+            <Section
+              id="new-questions"
+              title="New questions"
+              description="First encounters from your plan queue, plus anything you added."
+              items={sections.newQuestions}
+              today={v.today}
+              showPatterns={showPatterns}
+              accent="var(--series-1)"
+              actions={
+                <span className="flex flex-wrap items-center justify-end gap-2">
+                  {countDoMore || v.time ? doMore : null}
+                  {startOne}
+                </span>
+              }
+              empty={
+                <>
+                  {reasonText ?? "No new questions today."} {nextText}
+                </>
+              }
+            />
+          ) : null}
+        </>
+      )}
+      {!emptyDay ? (
       <Section
         title="Reviews"
         description={
@@ -286,6 +407,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
               : "Nothing due. Nice."
         }
       />
+      ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
         <p className="max-w-xl">
