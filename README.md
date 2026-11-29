@@ -79,6 +79,8 @@ Open http://127.0.0.1:4317. The first screen asks you to import a question list.
 
 Import more lists any time from **Question library → Import a question list**, then add them to your plan under **Study plan → List order**. Importing under the name of an existing list replaces that list's questions; if your plan already uses the list, new questions join the end of the queue. Importing a list only fills in problem details that are missing, and never touches your history.
 
+Each list in the plan can keep its **original order** (usually grouped by topic, good for learning one topic at a time) or **spread topics apart**: a random order in which the next question is on a different topic from the last, so the order doesn't hint at the technique. Set it per list under **Study plan → List order**; a spread list also gets a **Reshuffle** button. The topics come from the list's section headings (lines starting with `#` in a pasted list).
+
 ### Create a plan
 
 Click **Create study plan**. Everything can be changed later under *Study plan*. The defaults:

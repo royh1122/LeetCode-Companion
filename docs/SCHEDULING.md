@@ -5,6 +5,7 @@ The scheduler is a set of pure functions in `packages/scheduler`: `planDay`, `co
 ## Concepts
 
 - **Plan queue.** An ordered list of problems the plan will introduce as *new*. It is built from the plan's lists in the order you set and de-duplicated by problem, so each problem appears once, at its first position.
+- **Question order per list.** Each list in a plan is in **original order** (the list's own, usually grouped by topic) or **spread topics apart**: a random order in which the next question is on a different topic from the one before, whenever the list allows it, so the order doesn't hint at the technique. A topic is the list's section heading; related sections count as one (any tree section, any graph section, any DP section). Changing the setting rearranges only that list's waiting questions, within the queue places they already hold: questions on a day, done, skipped or added by hand stay put, and so do other lists'. Questions added to a spread list later are spread as they arrive. Hand-made changes afterwards can put two same-topic questions together; that is allowed.
 - **Assignment.** A planned task for a date (`new`, `weekend_review`, `srs_review` or `manual`). An assignment is *not* a practice session; it only completes when a session for that problem is finished. A date passing doesn't complete it.
 - **Session.** An actual sitting. Starting practice on a problem with an open assignment due today or earlier links the two automatically.
 - **Study days.** These are local calendar dates in the configured time zone. Weeks run Monday through Sunday. Timestamps are stored in UTC milliseconds.
@@ -85,6 +86,7 @@ Both are kept. On the dashboard they share one **Reviews** card, weekly reviews 
 - **Pause plan.** Nothing is allocated automatically. The review backlog stays visible.
 - **Reschedule.** A new or mandatory task moves to the chosen date (today or later). A new question moved onto a day takes one of that day's slots instead of adding to it. An SRS task instead postpones the problem's next-review date. A postponement is kept until a session that ended after it was set; logging an older attempt leaves it in place.
 - **Reorder queue.** Move items top, up, down or bottom; remove them; or add any problem by URL or slug, at the front or end, or to today as new.
+- **Reshuffle.** A list set to spread topics apart can be given a new random order (Study plan → List order). Like switching the setting, it rearranges all of that list's waiting questions, including ones you moved by hand.
 
 ## Spaced repetition
 
