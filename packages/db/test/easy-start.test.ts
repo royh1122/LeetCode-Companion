@@ -1,6 +1,19 @@
 import { describe, expect, it, vi } from "vitest";
 import { addDays, planSettingsFromSetup, type Outcome } from "@lcc/shared";
-import { createPlan, finishSession, getAppSettings, getTodayView, normalizeSettings, schema, setMeta, startSession, updateAppSettings } from "../src";
+import {
+  createPlan,
+  doMoreToday,
+  finishSession,
+  getAppSettings,
+  getTodayView,
+  getUpcoming,
+  normalizeSettings,
+  schema,
+  setMeta,
+  startOneNow,
+  startSession,
+  updateAppSettings,
+} from "../src";
 import { at, freshDb, TZ } from "./helpers";
 
 const MON = "2026-11-09";
@@ -74,5 +87,70 @@ describe("getting-started checklist setting", () => {
     const db = freshDb();
     updateAppSettings(db, { gettingStartedHidden: true });
     expect(getAppSettings(db).gettingStartedHidden).toBe(true);
+  });
+});
+
+describe("Start one now", () => {
+  const SAT = "2026-11-14";
+  const NEXT_MON = "2026-11-16";
+  const newOn = (db: DB, date: string) => getTodayView(db, at(date, 9)).sections.newQuestions.filter((i) => i.assignment.type === "new");
+
+  it("on a day off with nothing left this week, it takes one early from the next study day", () => {
+    const db = freshDb();
+    createPlan(db, { startDate: SAT, timeZone: TZ }, at(SAT, 8)); // 5 new Mon–Fri
+    expect(newOn(db, SAT)).toHaveLength(0);
+    const r = startOneNow(db, at(SAT, 10));
+    expect(r.chargedTo).toBe(NEXT_MON);
+    expect(newOn(db, SAT)).toHaveLength(1);
+    doDay(db, SAT);
+    // The calendar shows Monday one lighter, and Monday takes one fewer.
+    expect(getUpcoming(db, 14, at(SAT, 12)).days.find((d) => d.date === NEXT_MON)!.newProblemIds).toHaveLength(4);
+    expect(newOn(db, NEXT_MON)).toHaveLength(4);
+    // Done on Saturday: it counts as done that week.
+    expect(getTodayView(db, at(SAT, 12)).progress.weekNewDone).toBe(1);
+  });
+
+  it("one started early but left open shows on Monday without Monday losing a second question", () => {
+    const db = freshDb();
+    createPlan(db, { startDate: SAT, timeZone: TZ }, at(SAT, 8));
+    startOneNow(db, at(SAT, 10));
+    expect(newOn(db, NEXT_MON)).toHaveLength(5); // the early one, still open, plus 4
+  });
+
+  it("repeated presses stop at the next study day's share", () => {
+    const db = freshDb();
+    createPlan(db, { startDate: SAT, timeZone: TZ }, at(SAT, 8));
+    for (let i = 0; i < 5; i++) expect(startOneNow(db, at(SAT, 10 + i)).chargedTo).toBe(NEXT_MON);
+    expect(() => startOneNow(db, at(SAT, 16))).toThrow(/nothing more to start early/i);
+    expect(newOn(db, NEXT_MON)).toHaveLength(5);
+    // Tuesday is untouched.
+    expect(getUpcoming(db, 14, at(SAT, 17)).days.find((d) => d.date === "2026-11-17")!.newProblemIds).toHaveLength(5);
+  });
+
+  it("makes up this week first when the week still has room, even with no study days left", () => {
+    const db = freshDb();
+    createPlan(db, { startDate: MON, timeZone: TZ }, at(MON, 8));
+    for (let i = 0; i < 4; i++) doDay(db, addDays(MON, i)); // Friday is never opened
+    const r = startOneNow(db, at(SAT, 10));
+    expect(r.chargedTo).toBe(SAT);
+    expect(newOn(db, NEXT_MON)).toHaveLength(5);
+  });
+
+  it("with the time budget on, it adds one new question and no reviews", () => {
+    const db = freshDb();
+    createPlan(db, { startDate: SAT, timeZone: TZ, settings: { timeBudget: { minutesPerWeekday: [60, 600, 600, 600, 600, 600, 60], minNewPerDay: 1 } } }, at(SAT, 8));
+    getTodayView(db, at(SAT, 9));
+    const before = db.select().from(schema.assignments).all().length;
+    expect(startOneNow(db, at(SAT, 10)).chargedTo).toBe(NEXT_MON);
+    const added = db.select().from(schema.assignments).all().slice(before);
+    expect(added.map((a) => a.type)).toEqual(["new"]);
+    doDay(db, SAT);
+    expect(newOn(db, NEXT_MON)).toHaveLength(4);
+  });
+
+  it("Do more today is unchanged: it still stops at this week's target", () => {
+    const db = freshDb();
+    createPlan(db, { startDate: SAT, timeZone: TZ }, at(SAT, 8));
+    expect(() => doMoreToday(db, 1, at(SAT, 10))).toThrow(/target is reached/i);
   });
 });

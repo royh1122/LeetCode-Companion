@@ -167,6 +167,16 @@ export interface PlanDayResult {
   markAllocated: { newQuestions: boolean; srs: boolean };
 }
 
+/**
+ * An open new question sitting on `today` that belongs to an earlier day: carried over, or moved
+ * here from an earlier date. One started early for a later study day ("Start one now":
+ * `originalDate` ahead of where it sits) is that day's own question, not carried in, so it isn't
+ * counted twice against that day.
+ */
+export function isCarriedIn(a: Pick<OpenAssignment, "scheduledDate" | "originalDate">, today: LocalDate): boolean {
+  return a.scheduledDate <= today && (a.originalDate ?? a.scheduledDate) < today;
+}
+
 export function isReviewDay(settings: PlanSettings, d: LocalDate): boolean {
   return settings.reviewDays.some((r) => r.weekday === weekdayOf(d));
 }
@@ -326,7 +336,7 @@ export function planDay(input: PlanDayInput): PlanDayResult {
     // plan's: an archived plan's leftovers must not keep shrinking the new plan's days.
     const ownPlan = (a: OpenAssignment) => plan.id == null || a.planId === undefined || a.planId === plan.id;
     const carried = input.openAssignments.filter(
-      (a) => a.type === "new" && ownPlan(a) && (a.scheduledDate < today || (a.scheduledDate === today && (a.originalDate ?? a.scheduledDate) < today)),
+      (a) => a.type === "new" && ownPlan(a) && isCarriedIn(a, today),
     ).length;
     const pull = newQuestionPull({
       share,
@@ -439,7 +449,7 @@ export function planDayBudget(input: PlanDayInput, b: DayBudget): PlanDayResult 
   if (doNew) {
     const ownPlan = (a: OpenAssignment) => plan.id == null || a.planId === undefined || a.planId === plan.id;
     const carried = input.openAssignments.filter(
-      (a) => a.type === "new" && ownPlan(a) && (a.scheduledDate < today || (a.scheduledDate === today && (a.originalDate ?? a.scheduledDate) < today)),
+      (a) => a.type === "new" && ownPlan(a) && isCarriedIn(a, today),
     ).length;
     pull = Math.min(
       Math.max(0, b.weekRemaining),

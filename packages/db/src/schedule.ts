@@ -2,6 +2,7 @@ import { and, asc, eq, gte, inArray, isNotNull, lt, lte, max, ne, notInArray, sq
 import {
   awaitingWeekendReview,
   cumulativeNewShare,
+  dayNewShare,
   forecast,
   isReviewDay,
   planDay,
@@ -651,6 +652,15 @@ function projectDays(db: Db, plan: ParsedPlan, today: LocalDate, days: number) {
     persisted.set(a.s, p);
     if (a.o > today) originals.set(a.o, (originals.get(a.o) ?? 0) + 1);
   }
+  // Started early for a day still ahead ("Start one now"), sitting on today or earlier, done or not:
+  // that day takes one fewer.
+  for (const a of db
+    .select({ o: assignments.originalDate })
+    .from(assignments)
+    .where(and(eq(assignments.planId, plan.id), eq(assignments.type, "new"), lte(assignments.scheduledDate, today), sql`${assignments.originalDate} > ${today}`, notInArray(assignments.status, ["skipped", "cancelled"])))
+    .all()) {
+    originals.set(a.o, (originals.get(a.o) ?? 0) + 1);
+  }
   const startFrom = addDays(today, 1);
   const newWeek = weekdayOf(startFrom) === 1;
   const adj = dayAdjustments(db, plan);
@@ -707,35 +717,104 @@ export function doMoreToday(db: Db, n: number, now = Date.now()) {
     const { remaining } = getWeekNewStatus(tx, current, today);
     if (remaining <= 0) throw new DomainError("target_reached", "This week's target is reached");
     const want = Math.min(Math.max(0, Math.floor(n)), remaining);
-    const open = new Set(
-      tx
-        .select({ pid: assignments.problemId })
-        .from(assignments)
-        .where(inArray(assignments.status, ["pending", "in_progress"]))
-        .all()
-        .map((r) => r.pid),
-    );
-    const practiced = practicedProblemIds(tx);
-    const picks: number[] = [];
-    const ts = Date.now();
-    for (const q of pendingQueue(tx, plan.id)) {
-      if (picks.length >= want) break;
-      if (open.has(q.problemId)) continue;
-      if (!q.force && plan.settings.overlapPolicy === "skip_practiced" && practiced.has(q.problemId)) {
-        tx.update(planQueue).set({ status: "skipped_practiced", updatedAt: ts }).where(and(eq(planQueue.planId, plan.id), eq(planQueue.problemId, q.problemId))).run();
-        continue;
-      }
-      picks.push(q.problemId);
-    }
-    let pos = nextPosition(tx, today, "new");
-    for (const pid of picks) {
-      tx.insert(assignments)
-        .values({ planId: plan.id, problemId: pid, type: "new", scheduledDate: today, originalDate: today, cohortWeek: startOfWeek(today), position: pos++, note: "Worked ahead" })
-        .run();
-      tx.update(planQueue).set({ status: "assigned", updatedAt: ts }).where(and(eq(planQueue.planId, plan.id), eq(planQueue.problemId, pid))).run();
-    }
+    const picks = takeFromQueue(tx, current, want);
+    assignNew(tx, current, today, picks, today, "Worked ahead");
     bumpRevision(tx);
     return picks.length;
+  });
+}
+
+/**
+ * The next `want` eligible questions from the plan queue, in order: no problem with an open task,
+ * and (under the overlap policy) already-practiced ones are marked skipped on the way.
+ */
+function takeFromQueue(tx: Db, plan: ParsedPlan, want: number): number[] {
+  const open = new Set(
+    tx
+      .select({ pid: assignments.problemId })
+      .from(assignments)
+      .where(inArray(assignments.status, ["pending", "in_progress"]))
+      .all()
+      .map((r) => r.pid),
+  );
+  const practiced = practicedProblemIds(tx);
+  const picks: number[] = [];
+  const ts = Date.now();
+  for (const q of pendingQueue(tx, plan.id)) {
+    if (picks.length >= want) break;
+    if (open.has(q.problemId)) continue;
+    if (!q.force && plan.settings.overlapPolicy === "skip_practiced" && practiced.has(q.problemId)) {
+      tx.update(planQueue).set({ status: "skipped_practiced", updatedAt: ts }).where(and(eq(planQueue.planId, plan.id), eq(planQueue.problemId, q.problemId))).run();
+      continue;
+    }
+    picks.push(q.problemId);
+  }
+  return picks;
+}
+
+/** New-question tasks on `today`, counted toward the day `chargedTo` (today, or a study day ahead). */
+function assignNew(tx: Db, plan: ParsedPlan, today: LocalDate, pids: number[], chargedTo: LocalDate, note: string) {
+  const ts = Date.now();
+  let pos = nextPosition(tx, today, "new");
+  for (const pid of pids) {
+    tx.insert(assignments)
+      .values({ planId: plan.id, problemId: pid, type: "new", scheduledDate: today, originalDate: chargedTo, cohortWeek: startOfWeek(today), position: pos++, note })
+      .run();
+    tx.update(planQueue).set({ status: "assigned", updatedAt: ts }).where(and(eq(planQueue.planId, plan.id), eq(planQueue.problemId, pid))).run();
+  }
+}
+
+/** Whether any question in the plan queue could still be started (not already open, not skipped as practiced). */
+export function hasEligibleQueue(db: Db, plan: ParsedPlan): boolean {
+  const open = new Set(db.select({ pid: assignments.problemId }).from(assignments).where(inArray(assignments.status, ["pending", "in_progress"])).all().map((r) => r.pid));
+  const practiced = plan.settings.overlapPolicy === "skip_practiced" ? practicedProblemIds(db) : new Set<number>();
+  return pendingQueue(db, plan.id).some((q) => !open.has(q.problemId) && (q.force || !practiced.has(q.problemId)));
+}
+
+/**
+ * Which day a question started now would count toward (docs/SCHEDULING.md, "Start one now"):
+ * this week while its target has room (making up missed days first, as Do more does), otherwise
+ * the first study day after this week, until that day's share is used up. null = nothing to start.
+ */
+export function startOneTarget(db: Db, plan: ParsedPlan, today: LocalDate): LocalDate | null {
+  if (getWeekNewStatus(db, plan, today).remaining > 0) return today;
+  const adj = dayAdjustments(db, plan);
+  const nextMonday = addDays(startOfWeek(today), 7);
+  for (let i = 0; i < 14; i++) {
+    const d = addDays(nextMonday, i);
+    const share = dayNewShare(plan.settings, d, adj);
+    if (share <= 0) continue;
+    const charged = db
+      .select({ id: assignments.id })
+      .from(assignments)
+      .where(and(eq(assignments.planId, plan.id), eq(assignments.type, "new"), eq(assignments.originalDate, d), notInArray(assignments.status, ["skipped", "cancelled"])))
+      .all().length;
+    return charged < share ? d : null;
+  }
+  return null;
+}
+
+/**
+ * "Start one now": one new question into today, wherever the day stands (a day off, a finished
+ * day, with or without the time budget). It counts toward this week while the week has room,
+ * otherwise toward the next study day, which then takes one fewer. Never adds reviews.
+ */
+export function startOneNow(db: Db, now = Date.now()): { problemId: number; chargedTo: LocalDate } {
+  const plan = getActivePlan(db);
+  if (plan?.status !== "active") throw new DomainError("no_plan", "No active plan");
+  const today = todayFor(db, now);
+  if (today < plan.startDate) throw new DomainError("not_started", "Your plan hasn't started yet");
+  ensureSchedule(db, now);
+  return db.transaction((tx) => {
+    const current = getActivePlan(tx);
+    if (current?.id !== plan.id || current.status !== "active") throw new DomainError("plan_changed", "The plan changed: reload and try again.");
+    const chargedTo = startOneTarget(tx, current, today);
+    if (!chargedTo) throw new DomainError("nothing_to_start", "There's nothing more to start early: your next study day's questions are already started.");
+    const [pid] = takeFromQueue(tx, current, 1);
+    if (pid == null) throw new DomainError("queue_empty", "You've been through all the questions in your lists. Import another list to keep going.");
+    assignNew(tx, current, today, [pid], chargedTo, chargedTo === today ? "Worked ahead" : "Started early");
+    bumpRevision(tx);
+    return { problemId: pid, chargedTo };
   });
 }
 
