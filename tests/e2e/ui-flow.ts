@@ -27,7 +27,7 @@ async function main() {
   await page.waitForLoadState("networkidle");
   // A click that lands before the page is interactive does nothing (dev server, first compile): retry.
   await expect(async () => {
-    if (await page.getByText("Set up your study plan").isVisible()) await page.getByRole("button", { name: "Create study plan" }).click();
+    if (await page.getByText("Set up your study plan").isVisible()) await page.getByRole("button", { name: "Start my plan" }).click();
     await expect(page.getByRole("heading", { name: "Today's questions" })).toBeVisible({ timeout: 3000 });
   }).toPass({ timeout: 30000 });
   const newSection = page.locator("div.rounded-lg", { has: page.getByRole("heading", { name: /New questions/ }) });

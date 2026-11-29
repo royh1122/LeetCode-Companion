@@ -14,8 +14,15 @@ if (!dir?.startsWith(path.resolve(os.tmpdir())) || !path.basename(dir).startsWit
 }
 
 async function main() {
-  const { createPlan, getActivePlan, openDb } = await import("@lcc/db");
+  const { createPlan, getActivePlan, openDb, schema } = await import("@lcc/db");
   const db = openDb();
+  // --replace: drop the plan the onboarding flow set up (and everything it scheduled), so the
+  // other flows start from the same state as before it.
+  if (process.argv.includes("--replace")) {
+    db.transaction((tx) => {
+      for (const t of [schema.assignments, schema.planQueue, schema.planDays, schema.planSkips, schema.planLightDays, schema.studyPlans]) tx.delete(t).run();
+    });
+  }
   if (!getActivePlan(db)) createPlan(db, { settings: { newPerWeekday: [5, 5, 5, 5, 5, 5, 5] } });
   console.log("E2E plan ready: 5 new questions every day");
   db.$client.close();

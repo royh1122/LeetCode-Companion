@@ -152,8 +152,6 @@ async function main() {
     grantTestHostAccess();
     execSync("npx tsx scripts/db.ts migrate", { cwd: root, env, stdio: "inherit" });
     execSync("npx tsx scripts/db.ts sample", { cwd: root, env, stdio: "inherit" });
-    // A plan with new questions every day, so the flows don't depend on the weekday.
-    execSync("npx tsx tests/e2e/setup-plan.ts", { cwd: root, env, stdio: "inherit" });
     // Start from an empty build folder: a dev cache left from an earlier run with older sources made
     // the first pages reload over and over while it caught up, longer than the flows wait.
     fs.rmSync(path.join(root, "apps", "web", env.LCC_NEXT_DIST_DIR), { recursive: true, force: true });
@@ -167,6 +165,10 @@ async function main() {
     server.stdout!.on("data", (d) => (log += d));
     server.stderr!.on("data", (d) => (log += d));
     await waitForServer(`${E2E_BASE}/api/revision`, server);
+    // First run: lists imported, no plan yet → the guided setup.
+    await run("npx tsx tests/e2e/onboarding-flow.ts");
+    // Then a plan with new questions every day, so the other flows don't depend on the weekday.
+    await run("npx tsx tests/e2e/setup-plan.ts --replace");
     await run("npx tsx tests/e2e/boundary.ts");
     await run(`npx tsx tests/e2e/ui-flow.ts ${shots ?? ""}`);
     await run(`npx tsx tests/e2e/extension-flow.ts ${args.includes("--real-leetcode") ? "--real-leetcode" : ""} ${shots ?? ""}`);
