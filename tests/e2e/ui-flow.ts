@@ -98,6 +98,19 @@ async function main() {
     await expect(page.getByText("Saved", { exact: true })).toBeVisible({ timeout: 3000 });
   }).toPass({ timeout: 20000 });
 
+  // 7b. Spreading a list's topics reorders the upcoming questions; Reshuffle reorders them again
+  const upcoming = async () => (await page.locator("a[href^='/problems/']").allTextContents()).join("|");
+  const before = await upcoming();
+  await page.getByLabel("Question order for Sample list B").selectOption("spread");
+  await page.getByRole("button", { name: "Save plan settings" }).click();
+  const reshuffle = page.getByRole("button", { name: "Reshuffle" });
+  await expect(reshuffle).toBeVisible({ timeout: 10000 });
+  await expect.poll(upcoming, { timeout: 10000 }).not.toBe(before);
+  const spread = await upcoming();
+  await reshuffle.click();
+  await expect(page.getByText("Reshuffled")).toBeVisible({ timeout: 10000 });
+  await expect.poll(upcoming, { timeout: 10000 }).not.toBe(spread);
+
   // 8. Mobile + dark render
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: "dark" });
