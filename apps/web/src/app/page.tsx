@@ -172,7 +172,8 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
     ) : null;
   // Why there are no new questions today, and when the next ones come (plain words, no jargon).
   const ns = v.newStatus!;
-  const countDoMore = !v.time && doMore != null && (v.weekNew?.remaining ?? 0) > 0;
+  // Count-based Do more, unless there is nothing left to add.
+  const countDoMore = !v.time && doMore != null && (v.weekNew?.remaining ?? 0) > 0 && ns.reason !== "queue_empty";
   // "Start one now" where count-based Do more isn't offered (a full week, a day off, the time budget).
   const startOne = ns.canStartOne && !countDoMore ? <StartOneNowButton again={sections.newQuestions.length > 0} variant={sections.newQuestions.length > 0 ? "ghost" : "primary"} /> : null;
   const reasonText = ns.reason ? newDayReason(ns.reason, v.today) : null;
@@ -181,8 +182,19 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
     : ns.reason === "paused"
       ? "Resume your plan on Study plan to get new questions again."
       : ns.reason === "queue_empty"
-        ? "Import another list to keep going."
+        ? "Import another list in the Question library, then add it to your plan under Study plan → List order."
         : null;
+  const queueEmptyLinks =
+    ns.reason === "queue_empty" ? (
+      <>
+        <Link href="/library" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+          Import a list
+        </Link>
+        <Link href="/plan" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+          Add it on Study plan
+        </Link>
+      </>
+    ) : null;
   // Nothing at all to do today: one card that explains why, instead of two empty ones.
   const emptyDay = !v.notStartedYet && ns.reason != null && reviews.length === 0 && openSessions.length === 0;
   // The New card only shows when it has something: questions, a reason there are none, or room to do more.
@@ -350,11 +362,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
                   Change study days
                 </Link>
               ) : null}
-              {ns.reason === "queue_empty" ? (
-                <Link href="/library" className={buttonVariants({ variant: "secondary", size: "sm" })}>
-                  Import a list
-                </Link>
-              ) : null}
+              {queueEmptyLinks}
             </div>
           </div>
         </Card>
@@ -373,6 +381,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
                 <span className="flex flex-wrap items-center justify-end gap-2">
                   {countDoMore || v.time ? doMore : null}
                   {startOne}
+                  {queueEmptyLinks}
                 </span>
               }
               empty={

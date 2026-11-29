@@ -204,7 +204,7 @@ export function ensureSchedule(db: Db, now = Date.now()): { changed: boolean; to
       allocated: { newQuestions: day?.newAllocatedAt != null, srs: day?.srsAllocatedAt != null },
       queue: pendingQueue(tx, plan.id),
       practicedProblemIds: practicedProblemIds(tx),
-      openAssignments: open.map((a) => ({ id: a.id, problemId: a.problemId, planId: a.planId, type: a.type, scheduledDate: a.scheduledDate, originalDate: a.originalDate, status: a.status })),
+      openAssignments: open.map((a) => ({ id: a.id, problemId: a.problemId, planId: a.planId, type: a.type, scheduledDate: a.scheduledDate, originalDate: a.originalDate, status: a.status, startedEarly: a.note === STARTED_EARLY })),
       weekReviewAssigned,
       cohort,
       dueReviews: dueReviewsAsOf(tx, today),
@@ -679,8 +679,6 @@ function projectDays(db: Db, plan: ParsedPlan, today: LocalDate, days: number) {
     .map((q) => q.problemId);
   // New questions already placed on future days: added for that day, or moved there from an earlier one.
   const persisted = new Map<LocalDate, { own: number; inbound: number }>();
-  // The same ones by the day first scheduled for (the week target counts them there), if that is still ahead.
-  const originals = new Map<LocalDate, number>();
   for (const a of db
     .select({ s: assignments.scheduledDate, o: assignments.originalDate })
     .from(assignments)
@@ -690,14 +688,15 @@ function projectDays(db: Db, plan: ParsedPlan, today: LocalDate, days: number) {
     if (a.o < a.s) p.inbound++;
     else p.own++;
     persisted.set(a.s, p);
-    if (a.o > today) originals.set(a.o, (originals.get(a.o) ?? 0) + 1);
   }
-  // Started early for a day still ahead ("Start one now"), sitting on today or earlier, done or not:
-  // that day takes one fewer.
+  // Every new question by the day it was first scheduled for, if that is still ahead, wherever it
+  // sits now and done or not (the week target and the day's own count go by it, as in allocation):
+  // added for a later day, moved, or started early ("Start one now").
+  const originals = new Map<LocalDate, number>();
   for (const a of db
     .select({ o: assignments.originalDate })
     .from(assignments)
-    .where(and(eq(assignments.planId, plan.id), eq(assignments.type, "new"), lte(assignments.scheduledDate, today), sql`${assignments.originalDate} > ${today}`, notInArray(assignments.status, ["skipped", "cancelled"])))
+    .where(and(eq(assignments.planId, plan.id), eq(assignments.type, "new"), sql`${assignments.originalDate} > ${today}`, notInArray(assignments.status, ["skipped", "cancelled"])))
     .all()) {
     originals.set(a.o, (originals.get(a.o) ?? 0) + 1);
   }
@@ -758,6 +757,7 @@ export function doMoreToday(db: Db, n: number, now = Date.now()) {
     if (remaining <= 0) throw new DomainError("target_reached", "This week's target is reached");
     const want = Math.min(Math.max(0, Math.floor(n)), remaining);
     const picks = takeFromQueue(tx, current, want);
+    if (want > 0 && !picks.length) throw new DomainError("queue_empty", QUEUE_EMPTY_MESSAGE);
     assignNew(tx, current, today, picks, today, "Worked ahead");
     bumpRevision(tx);
     return picks.length;
@@ -814,8 +814,12 @@ export function hasEligibleQueue(db: Db, plan: ParsedPlan): boolean {
 /**
  * Which day a question started now would count toward (docs/SCHEDULING.md, "Start one now"):
  * this week while its target has room (making up missed days first, as Do more does), otherwise
- * the first study day after this week, until that day's share is used up. null = nothing to start.
+ * the first study day after this week, until that day's share is used up (counting questions
+ * already moved onto it from earlier days, which take its slots too). null = nothing to start.
  */
+export const STARTED_EARLY = "Started early";
+const QUEUE_EMPTY_MESSAGE = "You've been through all the questions in your lists. Import another list, then add it to your plan under Study plan → List order.";
+
 export function startOneTarget(db: Db, plan: ParsedPlan, today: LocalDate): LocalDate | null {
   if (getWeekNewStatus(db, plan, today).remaining > 0) return today;
   const adj = dayAdjustments(db, plan);
@@ -829,7 +833,15 @@ export function startOneTarget(db: Db, plan: ParsedPlan, today: LocalDate): Loca
       .from(assignments)
       .where(and(eq(assignments.planId, plan.id), eq(assignments.type, "new"), eq(assignments.originalDate, d), notInArray(assignments.status, ["skipped", "cancelled"])))
       .all().length;
-    return charged < share ? d : null;
+    // Open questions moved onto that day from an earlier one take its slots (carry-over policy).
+    const inbound = plan.settings.carryOverReducesNew
+      ? db
+          .select({ id: assignments.id })
+          .from(assignments)
+          .where(and(eq(assignments.planId, plan.id), eq(assignments.type, "new"), eq(assignments.scheduledDate, d), lt(assignments.originalDate, d), inArray(assignments.status, ["pending", "in_progress"])))
+          .all().length
+      : 0;
+    return charged + inbound < share ? d : null;
   }
   return null;
 }
@@ -851,8 +863,8 @@ export function startOneNow(db: Db, now = Date.now()): { problemId: number; char
     const chargedTo = startOneTarget(tx, current, today);
     if (!chargedTo) throw new DomainError("nothing_to_start", "There's nothing more to start early: your next study day's questions are already started.");
     const [pid] = takeFromQueue(tx, current, 1);
-    if (pid == null) throw new DomainError("queue_empty", "You've been through all the questions in your lists. Import another list to keep going.");
-    assignNew(tx, current, today, [pid], chargedTo, chargedTo === today ? "Worked ahead" : "Started early");
+    if (pid == null) throw new DomainError("queue_empty", QUEUE_EMPTY_MESSAGE);
+    assignNew(tx, current, today, [pid], chargedTo, chargedTo === today ? "Worked ahead" : STARTED_EARLY);
     bumpRevision(tx);
     return { problemId: pid, chargedTo };
   });

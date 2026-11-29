@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { addDays, planSettingsFromSetup, type Outcome } from "@lcc/shared";
 import {
+  addAssignment,
+  rescheduleAssignment,
   createPlan,
   doMoreToday,
   finishSession,
@@ -217,5 +219,71 @@ describe("Today: why a day has no new questions, and the getting-started steps",
     expect(view(db, MON, 12).gettingStarted.steps).toEqual({ list: true, plan: true, firstQuestion: true, extension: true });
     updateAppSettings(db, { gettingStartedHidden: true });
     expect(view(db, MON, 13).gettingStarted.hidden).toBe(true);
+  });
+});
+
+describe("Start one now: review fixes", () => {
+  const SAT = "2026-11-14";
+  const FRI = "2026-11-13";
+  const NEXT_MON = "2026-11-16";
+  const openNewOn = (db: DB, date: string) =>
+    getTodayView(db, at(date, 9)).sections.newQuestions.filter((i) => i.assignment.type === "new" && (i.assignment.status === "pending" || i.assignment.status === "in_progress"));
+
+  it("a question added for a later day and moved earlier still counts as carried over (unchanged rule)", () => {
+    const db = freshDb();
+    createPlan(db, { startDate: MON, timeZone: TZ, settings: { newPerWeekday: [0, 3, 3, 3, 3, 3, 0] } }, at(MON, 8));
+    const mon = getTodayView(db, at(MON, 9)).sections.newQuestions.map((i) => i.problem.id);
+    const extra = db.select().from(schema.problems).all().find((p) => !mon.includes(p.id) && p.slug === "sample-problem-70")!;
+    const a = addAssignment(db, extra.id, addDays(MON, 2), { asNew: true }); // for Wednesday
+    rescheduleAssignment(db, a.id, MON, at(MON, 10)); // moved to Monday
+    // Finish Monday's own three; the moved one stays open over night.
+    let m = 0;
+    for (const it of getTodayView(db, at(MON, 11)).sections.newQuestions.filter((i) => i.problem.id !== extra.id)) {
+      const { session } = startSession(db, { problemId: it.problem.id, assignmentId: it.assignment.id, origin: "dashboard", startedAt: at(MON, 12, m) }, at(MON, 12, m));
+      finishSession(db, session.id, { outcome: "independent", hintsUsed: false }, at(MON, 12, m + 5));
+      m += 6;
+    }
+    // Tuesday: the carried-over question takes one of Tuesday's 3 slots, as before.
+    expect(openNewOn(db, addDays(MON, 1))).toHaveLength(3);
+  });
+
+  it("borrowing counts questions already moved onto the next study day", () => {
+    const db = freshDb();
+    createPlan(db, { startDate: MON, timeZone: TZ, settings: { newPerWeekday: [0, 3, 3, 3, 3, 3, 0] } }, at(MON, 8));
+    for (let i = 0; i < 4; i++) doDay(db, addDays(MON, i));
+    const fri = getTodayView(db, at(FRI, 9)).sections.newQuestions;
+    rescheduleAssignment(db, fri[0]!.assignment.id, NEXT_MON, at(FRI, 10)); // one of Friday's moved to Monday
+    doDay(db, FRI);
+    let n = 0;
+    for (; n < 5; n++) {
+      try {
+        startOneNow(db, at(SAT, 10 + n));
+      } catch {
+        break;
+      }
+    }
+    expect(n).toBe(2); // Monday's 3 = the moved one + 2 started early
+    expect(openNewOn(db, NEXT_MON)).toHaveLength(3);
+  });
+
+  it("the calendar counts a question started early, moved to its day and finished", () => {
+    const db = freshDb();
+    createPlan(db, { startDate: SAT, timeZone: TZ }, at(SAT, 8));
+    const { problemId } = startOneNow(db, at(SAT, 10));
+    const a = db.select().from(schema.assignments).all().find((x) => x.problemId === problemId)!;
+    const { session } = startSession(db, { problemId, assignmentId: a.id, origin: "dashboard", startedAt: at(SAT, 11) }, at(SAT, 11));
+    rescheduleAssignment(db, a.id, NEXT_MON, at(SAT, 11, 30));
+    finishSession(db, session.id, { outcome: "independent", hintsUsed: false }, at(SAT, 12));
+    expect(getUpcoming(db, 14, at(SAT, 13)).days.find((d) => d.date === NEXT_MON)!.newProblemIds).toHaveLength(4);
+  });
+});
+
+describe("Do more with every question used up", () => {
+  it("says so instead of silently adding nothing", () => {
+    const db = freshDb();
+    importStudyLists(db, [{ slug: "tiny", name: "Tiny", planSubGroups: [{ name: null, questions: [{ titleSlug: "two-sum" }] }] }]);
+    createPlan(db, { startDate: MON, timeZone: TZ, settings: { listSlugs: ["tiny"] } }, at(MON, 8));
+    doDay(db, MON);
+    expect(() => doMoreToday(db, 1, at(MON, 12))).toThrow(/all the questions in your lists/i);
   });
 });

@@ -26,6 +26,8 @@ export interface OpenAssignment {
   scheduledDate: LocalDate;
   /** First date it was scheduled for. Defaults to `scheduledDate`. */
   originalDate?: LocalDate;
+  /** Taken early for `originalDate` by "Start one now" (sits on an earlier day). */
+  startedEarly?: boolean;
   status: AssignmentStatus;
 }
 
@@ -169,12 +171,14 @@ export interface PlanDayResult {
 
 /**
  * An open new question sitting on `today` that belongs to an earlier day: carried over, or moved
- * here from an earlier date. One started early for a later study day ("Start one now":
- * `originalDate` ahead of where it sits) is that day's own question, not carried in, so it isn't
- * counted twice against that day.
+ * here from an earlier date. One started early for a later study day ("Start one now") is that
+ * day's own question until its day comes, not carried in, so it isn't counted twice against that
+ * day. Everything else keeps the plain rule (sitting on an earlier day, or moved here from one).
  */
-export function isCarriedIn(a: Pick<OpenAssignment, "scheduledDate" | "originalDate">, today: LocalDate): boolean {
-  return a.scheduledDate <= today && (a.originalDate ?? a.scheduledDate) < today;
+export function isCarriedIn(a: Pick<OpenAssignment, "scheduledDate" | "originalDate" | "startedEarly">, today: LocalDate): boolean {
+  const orig = a.originalDate ?? a.scheduledDate;
+  if (a.startedEarly) return a.scheduledDate <= today && orig < today;
+  return a.scheduledDate < today || (a.scheduledDate === today && orig < today);
 }
 
 export function isReviewDay(settings: PlanSettings, d: LocalDate): boolean {

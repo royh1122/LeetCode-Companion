@@ -79,7 +79,7 @@ export function SetupPlanForm({ today, lists }: { today: string; lists: { slug: 
         {pace === "minutes" ? (
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <label htmlFor={`${id}-minutes`}>Minutes per day</label>
-            <Input id={`${id}-minutes`} type="number" min={15} max={600} step={5} value={minutes} onChange={(e) => setMinutes(Math.round(Number(e.target.value) || 0))} className="w-24" />
+            <Input id={`${id}-minutes`} type="number" min={15} max={600} step={1} value={minutes} onChange={(e) => setMinutes(Math.round(Number(e.target.value) || 0))} className="w-24" />
             {!minutesOk ? <span className="text-xs text-bad">Between 15 and 600.</span> : null}
           </div>
         ) : null}
