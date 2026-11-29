@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, inArray, max, ne, sql } from "drizzle-orm";
-import { DEFAULT_PLAN_SETTINGS, planSettingsSchema, toLocalDate, weekdayOf, type LocalDate, type PlanSettings } from "@lcc/shared";
+import { spreadOrder, topicFamily } from "@lcc/scheduler";
+import { DEFAULT_PLAN_SETTINGS, listOrderMode, planSettingsSchema, toLocalDate, weekdayOf, type ListOrderMode, type LocalDate, type PlanSettings } from "@lcc/shared";
 import type { Db } from "./client";
 import { bumpRevision, getAppSettings } from "./meta";
 import { DomainError } from "./sessions";
@@ -79,6 +80,7 @@ export function rebuildQueue(db: Db, planId: number) {
   for (const slug of plan.settings.listSlugs) {
     const list = db.select().from(studyLists).where(eq(studyLists.slug, slug)).get();
     if (!list) continue;
+    const inserted = new Set<number>();
     const members = db
       .select({ problemId: studyListProblems.problemId })
       .from(studyListProblems)
@@ -89,13 +91,68 @@ export function rebuildQueue(db: Db, planId: number) {
       if (existing.has(m.problemId)) continue;
       existing.add(m.problemId);
       const skip = plan.settings.overlapPolicy === "skip_practiced" && practiced.has(m.problemId);
-      db.insert(planQueue)
+      const row = db
+        .insert(planQueue)
         .values({ planId, problemId: m.problemId, position: pos++, status: skip ? "skipped_practiced" : "pending", sourceListId: list.id })
-        .run();
+        .returning({ id: planQueue.id })
+        .get();
+      inserted.add(row.id);
       added++;
     }
+    // A spread list's new questions are spread too (the ones already queued stay put).
+    if (inserted.size && listOrderMode(plan.settings, slug) === "spread") arrangeList(db, planId, list.id, "spread", inserted);
   }
   return added;
+}
+
+/**
+ * Rearrange a list's waiting questions within the queue places they hold now: the list's own
+ * order, or spread so topics don't come back to back. Only pending rows that came from the list
+ * and are still in it move (`only` narrows them further); questions on a day, done, skipped or
+ * added by hand keep their places, and so do other lists' rows.
+ */
+function arrangeList(db: Db, planId: number, listId: number, mode: ListOrderMode, only?: ReadonlySet<number>, random?: () => number) {
+  const rows = db
+    .select({
+      id: planQueue.id,
+      position: planQueue.position,
+      status: planQueue.status,
+      addedManually: planQueue.addedManually,
+      group: studyListProblems.groupName,
+      listPos: studyListProblems.position,
+    })
+    .from(planQueue)
+    .leftJoin(studyListProblems, and(eq(studyListProblems.listId, listId), eq(studyListProblems.problemId, planQueue.problemId)))
+    .where(and(eq(planQueue.planId, planId), eq(planQueue.sourceListId, listId)))
+    .orderBy(asc(planQueue.position))
+    .all();
+  const movable = rows.filter((r) => r.status === "pending" && !r.addedManually && r.listPos != null && (!only || only.has(r.id)));
+  if (!movable.length) return;
+  // The list's question just ahead (one you got or will get; skipped ones don't count): the first spread one avoids its topic.
+  const first = movable[0]!.position;
+  const prior = rows.filter((r) => r.position < first && (r.status === "pending" || r.status === "assigned" || r.status === "done")).at(-1);
+  const ordered =
+    mode === "spread"
+      ? spreadOrder(movable.map((r) => ({ id: r, topic: topicFamily(r.group) })), { before: prior ? topicFamily(prior.group) : null, random })
+      : [...movable].sort((a, b) => a.listPos! - b.listPos!);
+  const now = Date.now();
+  ordered.forEach((r, i) => {
+    const slot = movable[i]!.position;
+    if (r.position !== slot) db.update(planQueue).set({ position: slot, updatedAt: now }).where(eq(planQueue.id, r.id)).run();
+  });
+}
+
+/** A new random spread order for a list set to "spread topics apart". */
+export function reshuffleList(db: Db, planId: number, slug: string, random?: () => number) {
+  const plan = getPlan(db, planId);
+  if (!plan) throw new DomainError("no_plan", "Plan not found.");
+  const list = db.select().from(studyLists).where(eq(studyLists.slug, slug)).get();
+  if (!list || !plan.settings.listSlugs.includes(slug)) throw new DomainError("no_list", "That list isn't in this plan.");
+  if (listOrderMode(plan.settings, slug) !== "spread") throw new DomainError("not_spread", "Only a list set to spread topics apart can be reshuffled.");
+  db.transaction((tx) => {
+    arrangeList(tx, planId, list.id, "spread", undefined, random);
+    bumpRevision(tx);
+  });
 }
 
 export function updatePlanSettings(db: Db, planId: number, patch: Partial<PlanSettings> & { name?: string; startDate?: LocalDate; timeZone?: string }) {
@@ -109,6 +166,13 @@ export function updatePlanSettings(db: Db, planId: number, patch: Partial<PlanSe
       .where(eq(studyPlans.id, planId))
       .run();
     rebuildQueue(tx, planId);
+    // A list whose order mode changed: rearrange its waiting questions.
+    for (const slug of settings.listSlugs) {
+      const mode = listOrderMode(settings, slug);
+      if (mode === listOrderMode(plan.settings, slug)) continue;
+      const list = tx.select({ id: studyLists.id }).from(studyLists).where(eq(studyLists.slug, slug)).get();
+      if (list) arrangeList(tx, planId, list.id, mode);
+    }
     bumpRevision(tx);
   });
 }
