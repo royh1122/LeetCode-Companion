@@ -273,6 +273,8 @@ export function PlanSettingsForm({
         e.preventDefault();
         const next = { ...s, name: planName, startDate: start };
         const patch = changedFields(saved, next);
+        // Only the lists whose order changed here, so another tab's choices aren't overwritten.
+        if (patch.listOrder) patch.listOrder = changedFields(saved.listOrder, next.listOrder) as PlanSettings["listOrder"];
         if (!Object.keys(patch).length) return;
         run(async () => {
           const r = await updatePlanAction(planId, patch);

@@ -159,15 +159,17 @@ export function updatePlanSettings(db: Db, planId: number, patch: Partial<PlanSe
   const plan = getPlan(db, planId);
   if (!plan) throw new Error("Plan not found");
   const { name, startDate, timeZone, ...settingsPatch } = patch;
-  const settings = planSettingsSchema.parse({ ...plan.settings, ...settingsPatch });
+  // List orders merge by list, so a save naming one list (e.g. from a stale tab) leaves the others.
+  const settings = planSettingsSchema.parse({ ...plan.settings, ...settingsPatch, listOrder: { ...plan.settings.listOrder, ...settingsPatch.listOrder } });
   db.transaction((tx) => {
     tx.update(studyPlans)
       .set({ settings, name: name ?? plan.name, startDate: startDate ?? plan.startDate, timeZone: timeZone ?? plan.timeZone, updatedAt: Date.now() })
       .where(eq(studyPlans.id, planId))
       .run();
     rebuildQueue(tx, planId);
-    // A list whose order mode changed: rearrange its waiting questions.
-    for (const slug of settings.listSlugs) {
+    // A list whose order mode changed: rearrange its waiting questions, even if the same save
+    // excluded the list (its questions already in the queue stay there).
+    for (const slug of new Set([...plan.settings.listSlugs, ...settings.listSlugs, ...Object.keys(settings.listOrder)])) {
       const mode = listOrderMode(settings, slug);
       if (mode === listOrderMode(plan.settings, slug)) continue;
       const list = tx.select({ id: studyLists.id }).from(studyLists).where(eq(studyLists.slug, slug)).get();

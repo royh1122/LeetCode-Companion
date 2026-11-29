@@ -81,6 +81,15 @@ describe("spreadOrder", () => {
     expect(spreadOrder(items(top150), { random: seeded(8) })).not.toEqual(a);
   });
 
+  it("stays fast on a large list, with or without headings", () => {
+    const t0 = performance.now();
+    const plain = spreadOrder(Array.from({ length: 3000 }, (_, i) => ({ id: i, topic: null })), { random: seeded(1) });
+    const big = spreadOrder(items({ A: 1000, B: 1000, C: 1000 }), { random: seeded(2) });
+    expect(plain).toHaveLength(3000);
+    expect(repeats(big)).toBe(0);
+    expect(performance.now() - t0).toBeLessThan(1500);
+  });
+
   it("handles an empty list", () => {
     expect(spreadOrder([], {})).toEqual([]);
   });

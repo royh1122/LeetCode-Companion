@@ -99,6 +99,23 @@ describe("per-list question order", () => {
     expect(getQueue(db, plan.id).map((q) => [q.problemId, q.position])).toEqual(original);
   });
 
+  it("a save that names one list's order leaves other lists' orders alone (e.g. from a stale tab)", () => {
+    const db = freshDb();
+    const plan = planB(db, { "sample-b": "spread" });
+    const order = getQueue(db, plan.id).map((q) => q.problemId);
+    updatePlanSettings(db, plan.id, { listOrder: { "sample-a": "original" } });
+    expect(getPlan(db, plan.id)!.settings.listOrder).toEqual({ "sample-b": "spread", "sample-a": "original" });
+    expect(getQueue(db, plan.id).map((q) => q.problemId)).toEqual(order);
+  });
+
+  it("changing a list's order and excluding it in the same save still rearranges its waiting questions", () => {
+    const db = freshDb();
+    const plan = planB(db, { "sample-b": "spread" });
+    updatePlanSettings(db, plan.id, { listSlugs: ["sample-a"], listOrder: { "sample-b": "original" } });
+    const ids = listRows(db, plan.id, "sample-b").map((q) => q.problemId);
+    expect(ids).toEqual([...ids].sort((x, y) => x - y));
+  });
+
   it("an unrelated save leaves the order setting and the queue alone", () => {
     const db = freshDb();
     const plan = planB(db, { "sample-b": "spread" });
