@@ -6,3 +6,4 @@ export * from "./events";
 export * from "./duration";
 export * from "./server-config";
 export * from "./request-policy";
+export * from "./setup";
