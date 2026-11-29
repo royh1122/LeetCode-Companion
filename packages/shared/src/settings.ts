@@ -44,8 +44,20 @@ export const planSettingsSchema = z.object({
   overlapPolicy: z.enum(["skip_practiced", "include_all"]),
   /** Daily time budget. null = off: the plan works by counts (quotas and review caps) only. */
   timeBudget: timeBudgetSchema.nullable().default(null),
+  /**
+   * How each list's questions are ordered in the queue, by list slug. A missing slug is
+   * "original" (the list's own order); "spread" is a random order that keeps questions on the
+   * same topic apart, so the order doesn't hint at the technique.
+   */
+  listOrder: z.record(z.string(), z.enum(["original", "spread"])).default({}),
 });
 export type PlanSettings = z.infer<typeof planSettingsSchema>;
+export type ListOrderMode = "original" | "spread";
+
+/** A list's order mode in a plan (original unless set to spread). */
+export function listOrderMode(settings: Pick<PlanSettings, "listOrder">, slug: string): ListOrderMode {
+  return settings.listOrder?.[slug] ?? "original";
+}
 
 /** Suggested values when the budget is first switched on: 90 minutes on weekdays, 2 hours at weekends. */
 export const DEFAULT_TIME_BUDGET: TimeBudget = { minutesPerWeekday: [120, 90, 90, 90, 90, 90, 120], minNewPerDay: 1 };
@@ -56,9 +68,13 @@ export const DEFAULT_TIME_BUDGET: TimeBudget = { minutesPerWeekday: [120, 90, 90
  * would turn an enabled budget off on any unrelated save (e.g. a rename).
  */
 export const planSettingsPatchSchema = planSettingsSchema
-  .omit({ timeBudget: true })
+  .omit({ timeBudget: true, listOrder: true })
   .partial()
-  .extend({ timeBudget: timeBudgetSchema.nullable().optional() });
+  .extend({
+    timeBudget: timeBudgetSchema.nullable().optional(),
+    // Same reason: a materialized `{}` would set every list back to original order.
+    listOrder: planSettingsSchema.shape.listOrder.removeDefault().optional(),
+  });
 export type PlanSettingsPatch = z.infer<typeof planSettingsPatchSchema>;
 
 export const DEFAULT_PLAN_SETTINGS: PlanSettings = {
@@ -73,6 +89,7 @@ export const DEFAULT_PLAN_SETTINGS: PlanSettings = {
   carryOverReducesNew: true,
   overlapPolicy: "skip_practiced",
   timeBudget: null,
+  listOrder: {},
 };
 
 /** Spaced-repetition configuration (global, not per plan). */
