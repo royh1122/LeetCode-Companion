@@ -314,6 +314,10 @@ export async function setDayModeAction(planId: number, day: string, mode: unknow
 export async function moveQueueAction(planId: number, problemId: number, to: "top" | "up" | "down" | "bottom") {
   return wrap(() => core.moveQueueItem(db(), planId, problemId, to));
 }
+/** A new spread order for a list set to "spread topics apart". */
+export async function reshuffleListAction(planId: number, slug: string) {
+  return wrap(() => core.reshuffleList(db(), z.number().int().parse(planId), z.string().min(1).max(200).parse(slug)));
+}
 export async function enqueueAction(planId: number, problemId: number, where: "front" | "end") {
   return wrap(() => core.enqueueProblem(db(), planId, problemId, where));
 }

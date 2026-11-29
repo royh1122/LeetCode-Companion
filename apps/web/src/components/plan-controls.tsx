@@ -3,7 +3,7 @@
 import { ArrowDown, ArrowUp, ChevronsDown, ChevronsUp, CalendarOff, FastForward, Pause, Play, Plus, Trash2, Undo2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { DEFAULT_TIME_BUDGET, WEEKDAY_SHORT, weekdayOf, type PlanSettings } from "@lcc/shared";
+import { DEFAULT_TIME_BUDGET, WEEKDAY_SHORT, listOrderMode, weekdayOf, type ListOrderMode, type PlanSettings } from "@lcc/shared";
 import {
   addProblemBySlug,
   addToDayAction,
@@ -12,6 +12,7 @@ import {
   enqueueAction,
   moveQueueAction,
   removeFromQueueAction,
+  reshuffleListAction,
   setDayModeAction,
   setPlanPausedAction,
   skipDayAction,
@@ -427,12 +428,26 @@ export function PlanSettingsForm({
             const idx = s.listSlugs.indexOf(slug);
             const l = lists.find((x) => x.slug === slug);
             return (
-              <li key={slug} className="flex items-center justify-between rounded-md border border-border px-2.5 py-1.5">
+              <li key={slug} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-md border border-border px-2.5 py-1.5">
                 <span className={active ? "" : "text-subtle line-through"}>
                   {active ? `${idx + 1}. ` : ""}
                   {l?.name ?? slug}
                 </span>
-                <span className="flex gap-1">
+                <span className="flex flex-wrap items-center gap-1">
+                  {active ? (
+                    <Select
+                      aria-label={`Question order for ${l?.name ?? slug}`}
+                      className="h-8 w-auto py-0 text-xs"
+                      value={listOrderMode(s, slug)}
+                      onChange={(e) => setS({ ...s, listOrder: { ...s.listOrder, [slug]: e.target.value as ListOrderMode } })}
+                    >
+                      <option value="original">Original order</option>
+                      <option value="spread">Spread topics apart</option>
+                    </Select>
+                  ) : null}
+                  {active && listOrderMode(saved, slug) === "spread" ? (
+                    <ReshuffleButton planId={planId} slug={slug} disabled={listOrderMode(s, slug) !== "spread"} />
+                  ) : null}
                   {active && idx > 0 ? (
                     <Button size="sm" variant="ghost" onClick={() => setS({ ...s, listSlugs: [...s.listSlugs.slice(0, idx - 1), slug, s.listSlugs[idx - 1]!, ...s.listSlugs.slice(idx + 1)] })}>
                       <ArrowUp /> Up
@@ -454,6 +469,9 @@ export function PlanSettingsForm({
           })}
         </ol>
         <p className="text-xs text-subtle">The queue is built in this order. A problem in several lists appears once, at its first position. Excluding a list later does not remove problems already in the queue.</p>
+        <p className="text-xs text-subtle">
+          <strong className="font-medium">Spread topics apart</strong> puts a list&apos;s upcoming questions in a random order where the next question is on a different topic from the last one, so the order doesn&apos;t hint at the technique. Questions already on a day or done don&apos;t move. Original order keeps the list&apos;s own grouping, good for learning one topic at a time.
+        </p>
       </fieldset>
 
       <div className="flex items-center gap-3">
@@ -464,6 +482,20 @@ export function PlanSettingsForm({
         {error ? <span className="text-xs text-bad">{error}</span> : null}
       </div>
     </form>
+  );
+}
+
+/** A new random spread order for a list (only shown once "Spread topics apart" is saved). */
+function ReshuffleButton({ planId, slug, disabled }: { planId: number; slug: string; disabled: boolean }) {
+  const { pending, run, error, ok } = useAction();
+  return (
+    <>
+      <Button size="sm" variant="ghost" disabled={pending || disabled} title={disabled ? "Save the order change first" : "Put this list's upcoming questions in a new random order"} onClick={() => run(() => reshuffleListAction(planId, slug), "Reshuffled")}>
+        Reshuffle
+      </Button>
+      {ok ? <span className="text-xs text-good">{ok}</span> : null}
+      {error ? <span className="text-xs text-bad">{error}</span> : null}
+    </>
   );
 }
 
