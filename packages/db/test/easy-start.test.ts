@@ -48,7 +48,7 @@ describe("plan without weekly reviews", () => {
     const days: { date: string; did: { pid: number; type: string }[] }[] = [];
     for (let i = 2; i <= 7; i++) {
       const date = addDays(MON, i);
-      const did = doDay(db, date, (pid, type) => (type === "new" && weak++ === 0 ? "hints" : "independent"));
+      const did = doDay(db, date, (_pid, type) => (type === "new" && weak++ === 0 ? "hints" : "independent"));
       days.push({ date, did });
     }
     // Wednesday's first new question needed hints → Thursday has its spaced review.

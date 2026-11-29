@@ -314,6 +314,16 @@ export async function setDayModeAction(planId: number, day: string, mode: unknow
 export async function moveQueueAction(planId: number, problemId: number, to: "top" | "up" | "down" | "bottom") {
   return wrap(() => core.moveQueueItem(db(), planId, problemId, to));
 }
+/** "Start one now": one new question into today (counted toward the next study day when this week is full). */
+export async function startOneNowAction() {
+  return wrap(() => core.startOneNow(db()).problemId);
+}
+/** Hide the getting-started checklist on Today. */
+export async function hideGettingStartedAction() {
+  return wrap(() => {
+    core.updateAppSettings(db(), { gettingStartedHidden: true });
+  });
+}
 /** A new spread order for a list set to "spread topics apart". */
 export async function reshuffleListAction(planId: number, slug: string) {
   return wrap(() => core.reshuffleList(db(), z.number().int().parse(planId), z.string().min(1).max(200).parse(slug)));

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { getAppSettings, getProblemById, getSession, getTodayView, listStudyLists, type TodayItem } from "@lcc/db";
 import { builtInListsFor } from "@/lib/lists";
 import { OUTCOME_LABELS, diffDays, formatLocalDate, type Outcome } from "@lcc/shared";
-import { CreatePlanForm } from "@/components/create-plan-form";
+import { SetupPlanForm } from "@/components/setup-plan-form";
 import { ImportListForm } from "@/components/import-list-form";
 import { PatternsToggle } from "@/components/patterns-toggle";
 import { QuestionRow } from "@/components/question-row";
@@ -105,14 +105,14 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       <div className="mx-auto max-w-2xl">
         <h1 className="text-xl font-semibold tracking-tight">Set up your study plan</h1>
         <p className="mb-6 mt-1 text-sm text-muted">
-          {lists.length} list{lists.length === 1 ? "" : "s"} imported ({lists.reduce((a, l) => a + l.count, 0)} list entries). Create a plan to get today&apos;s questions, or{" "}
+          {lists.length === 1 ? `Your list has ${lists[0]!.count} questions.` : `${lists.length} lists imported (${lists.reduce((a, l) => a + l.count, 0)} questions).`} A few quick choices and you&apos;re ready. Want another list too?{" "}
           <Link href="/library" className="text-accent hover:underline">
-            import another list
-          </Link>{" "}
-          first.
+            Import it first
+          </Link>
+          .
         </p>
         <Card className="p-5">
-          <CreatePlanForm today={v.today} lists={lists.map((l) => ({ slug: l.slug, name: l.name, count: l.count }))} />
+          <SetupPlanForm today={v.today} lists={lists.map((l) => ({ slug: l.slug, name: l.name, count: l.count }))} />
         </Card>
       </div>
     );

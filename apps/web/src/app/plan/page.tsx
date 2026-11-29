@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getActivePlan, getAppSettings, getQueue, getUpcoming, listSkipDates, listStudyLists, practicedProblemIds, queueCounts, todayFor } from "@lcc/db";
 import { formatLocalDate } from "@lcc/shared";
 import { DifficultyBadge } from "@/components/badges";
-import { CreatePlanForm } from "@/components/create-plan-form";
+import { SetupPlanForm } from "@/components/setup-plan-form";
 import { AddProblemForm, DayModeControls, PauseButton, PlanSettingsForm, QueueControls, SkipTodayButton } from "@/components/plan-controls";
 import { Badge, Card, CardHeader, PageHeader } from "@/components/ui";
 import { db } from "@/lib/server";
@@ -29,7 +29,17 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
       <div className="mx-auto max-w-2xl">
         <PageHeader title="Study plan" description="No active plan yet." />
         <Card className="p-5">
-          <CreatePlanForm today={today} lists={lists.map((l) => ({ slug: l.slug, name: l.name, count: l.count }))} />
+          {lists.length ? (
+            <SetupPlanForm today={today} lists={lists.map((l) => ({ slug: l.slug, name: l.name, count: l.count }))} />
+          ) : (
+            <p className="text-sm">
+              First choose a question list on{" "}
+              <a href="/" className="text-accent hover:underline">
+                Today
+              </a>
+              , then come back to set up your plan.
+            </p>
+          )}
         </Card>
       </div>
     );
