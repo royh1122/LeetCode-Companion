@@ -32,7 +32,7 @@ import { bumpRevision, getAppSettings } from "./meta";
 import { loadEstimator, newBookedOn, openTasksThrough, usedMinutesToday } from "./estimates";
 import { dayBudgetMinutes, getActivePlan, getInactiveLightDays, getLightDays, getLightMinutes, getSkipDates, pendingQueue, practicedProblemIds, type ParsedPlan } from "./plans";
 import { emptyStats, getProblemStats } from "./problems";
-import { assignments, dailySnapshots, planDays, planQueue, planSkips, problems, reviewState, type Assignment, type Problem } from "./schema";
+import { assignments, dailySnapshots, devices, planDays, planQueue, planSkips, problems, reviewState, sessions, studyLists, type Assignment, type Problem } from "./schema";
 import { DomainError, listOpenSessions } from "./sessions";
 
 export function todayFor(db: Db, now = Date.now()): LocalDate {
@@ -414,6 +414,46 @@ export function getTodayView(db: Db, now = Date.now()) {
     openSessions,
     interrupted,
     time: getDayTime(db, plan, today, settings.timeZone, est ?? undefined),
+    newStatus: plan ? todayNewStatus(db, plan, today, sections.newQuestions.length > 0) : null,
+    gettingStarted: {
+      hidden: settings.gettingStartedHidden,
+      steps: {
+        list: !!db.select({ id: studyLists.id }).from(studyLists).limit(1).get(),
+        plan: !!plan,
+        firstQuestion: !!db.select({ id: sessions.id }).from(sessions).where(eq(sessions.status, "completed")).limit(1).get(),
+        extension: !!db.select({ id: devices.id }).from(devices).limit(1).get(),
+      },
+    },
+  };
+}
+
+/** Why today has no new questions (null when it has some). */
+export type NewDayReason = "not_study_day" | "skipped" | "target_done" | "paused" | "not_started" | "queue_empty" | "nothing_today";
+
+/**
+ * Today's new questions in plain terms: why there are none (if so), when the next ones come
+ * (from the plan's projection; with the time budget the count is a maximum), and whether
+ * "Start one now" can add one.
+ */
+function todayNewStatus(db: Db, plan: ParsedPlan, today: LocalDate, hasNew: boolean) {
+  const active = plan.status === "active";
+  const started = today >= plan.startDate;
+  const eligible = hasEligibleQueue(db, plan);
+  let reason: NewDayReason | null = null;
+  if (!hasNew) {
+    if (!started) reason = "not_started";
+    else if (!active) reason = "paused";
+    else if (getSkipDates(db, plan.id).has(today)) reason = "skipped";
+    else if (!eligible) reason = "queue_empty";
+    else if ((plan.settings.newPerWeekday[weekdayOf(today)] ?? 0) === 0) reason = "not_study_day";
+    else if (getWeekNewStatus(db, plan, today).remaining <= 0) reason = "target_done";
+    else reason = "nothing_today";
+  }
+  const nextDay = active && eligible ? projectDays(db, plan, today, 14).find((d) => d.newProblemIds.length > 0) : undefined;
+  return {
+    reason,
+    next: nextDay ? { date: nextDay.date, count: nextDay.newProblemIds.length, upTo: !!plan.settings.timeBudget } : null,
+    canStartOne: active && started && eligible && startOneTarget(db, plan, today) != null,
   };
 }
 

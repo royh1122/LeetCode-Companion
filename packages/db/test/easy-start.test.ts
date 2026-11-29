@@ -7,9 +7,12 @@ import {
   getAppSettings,
   getTodayView,
   getUpcoming,
+  importStudyLists,
   normalizeSettings,
   schema,
   setMeta,
+  setPlanPaused,
+  skipDay,
   startOneNow,
   startSession,
   updateAppSettings,
@@ -152,5 +155,67 @@ describe("Start one now", () => {
     const db = freshDb();
     createPlan(db, { startDate: SAT, timeZone: TZ }, at(SAT, 8));
     expect(() => doMoreToday(db, 1, at(SAT, 10))).toThrow(/target is reached/i);
+  });
+});
+
+describe("Today: why a day has no new questions, and the getting-started steps", () => {
+  const SAT = "2026-11-14";
+  const NEXT_MON = "2026-11-16";
+  const view = (db: DB, date: string, hour = 9) => getTodayView(db, at(date, hour));
+
+  it("a day off says so, when the next questions come, and that one can be started now", () => {
+    const db = freshDb();
+    createPlan(db, { startDate: SAT, timeZone: TZ }, at(SAT, 8));
+    const v = view(db, SAT);
+    expect(v.newStatus).toEqual({ reason: "not_study_day", next: { date: NEXT_MON, count: 5, upTo: false }, canStartOne: true });
+    startOneNow(db, at(SAT, 10));
+    // A question is on today now: no reason, and another can still be started.
+    expect(view(db, SAT, 11).newStatus).toMatchObject({ reason: null, canStartOne: true });
+  });
+
+  it("skipped, paused, not started yet", () => {
+    const db = freshDb();
+    const plan = createPlan(db, { startDate: MON, timeZone: TZ }, at(MON, 8));
+    skipDay(db, plan.id, MON);
+    expect(view(db, MON).newStatus?.reason).toBe("skipped");
+    setPlanPaused(db, plan.id, true);
+    expect(view(db, addDays(MON, 1)).newStatus).toEqual({ reason: "paused", next: null, canStartOne: false });
+    const later = freshDb();
+    createPlan(later, { startDate: NEXT_MON, timeZone: TZ }, at(MON, 8));
+    expect(view(later, MON).newStatus).toMatchObject({ reason: "not_started", canStartOne: false });
+  });
+
+  it("this week's questions already done ahead", () => {
+    const db = freshDb();
+    createPlan(db, { startDate: MON, timeZone: TZ }, at(MON, 8));
+    view(db, MON);
+    doMoreToday(db, 20, at(MON, 10)); // the whole week's 25 on Monday…
+    doDay(db, MON); // …all finished
+    expect(view(db, addDays(MON, 1)).newStatus).toEqual({ reason: "target_done", next: { date: NEXT_MON, count: 5, upTo: false }, canStartOne: true });
+  });
+
+  it("every question in the lists used up", () => {
+    const db = freshDb();
+    importStudyLists(db, [{ slug: "tiny", name: "Tiny", planSubGroups: [{ name: null, questions: [{ titleSlug: "two-sum" }, { titleSlug: "sample-problem-1" }] }] }]);
+    createPlan(db, { startDate: MON, timeZone: TZ, settings: { listSlugs: ["tiny"] } }, at(MON, 8));
+    doDay(db, MON);
+    expect(view(db, addDays(MON, 1)).newStatus).toEqual({ reason: "queue_empty", next: null, canStartOne: false });
+  });
+
+  it("with the time budget, the next day's count is a maximum", () => {
+    const db = freshDb();
+    createPlan(db, { startDate: SAT, timeZone: TZ, settings: { timeBudget: { minutesPerWeekday: [60, 60, 60, 60, 60, 60, 60], minNewPerDay: 1 } } }, at(SAT, 8));
+    expect(view(db, SAT).newStatus?.next).toMatchObject({ date: NEXT_MON, upTo: true });
+  });
+
+  it("getting-started steps follow the data; Hide is kept", () => {
+    const db = freshDb();
+    createPlan(db, { startDate: MON, timeZone: TZ }, at(MON, 8));
+    expect(view(db, MON).gettingStarted).toEqual({ hidden: false, steps: { list: true, plan: true, firstQuestion: false, extension: false } });
+    doDay(db, MON);
+    db.insert(schema.devices).values({ id: "00000000-0000-4000-8000-000000000001", name: "Chrome", tokenHash: "x" }).run();
+    expect(view(db, MON, 12).gettingStarted.steps).toEqual({ list: true, plan: true, firstQuestion: true, extension: true });
+    updateAppSettings(db, { gettingStartedHidden: true });
+    expect(view(db, MON, 13).gettingStarted.hidden).toBe(true);
   });
 });
