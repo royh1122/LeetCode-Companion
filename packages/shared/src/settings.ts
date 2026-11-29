@@ -139,6 +139,8 @@ export const appSettingsSchema = z.object({
   staleSessionHours: z.number().int().min(1).max(168),
   /** Show a problem's pattern/topic in lists (Today, Plan, Reviews, Library). Off by default: it's a hint. */
   showPatterns: z.boolean(),
+  /** The getting-started checklist on Today was hidden. */
+  gettingStartedHidden: z.boolean(),
 });
 export type AppSettings = z.infer<typeof appSettingsSchema>;
 
@@ -150,5 +152,6 @@ export function defaultAppSettings(timeZone?: string): AppSettings {
     idleThresholdSec: 300,
     staleSessionHours: 6,
     showPatterns: false,
+    gettingStartedHidden: false,
   };
 }
