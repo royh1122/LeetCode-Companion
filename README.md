@@ -29,14 +29,18 @@ Third-party material is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.m
 
 ## Setup
 
-```bash
-git clone https://github.com/royh1122/LeetCode-Companion.git
-cd LeetCode-Companion
-npm install
-npm run db:migrate       # creates data/leetcode-companion.db (empty)
-```
+1. Install [Node.js](https://nodejs.org/) 22.12 or later (the "LTS" download is fine).
+2. Get the project: `git clone https://github.com/royh1122/LeetCode-Companion.git`, or on GitHub click **Code → Download ZIP** and unzip it.
+3. Open a terminal in the project folder and run:
 
-The repo's `.npmrc` turns off package install scripts. That's deliberate: the SQLite driver ships ready-made binaries, and without it npm tries to compile it from source, which fails on machines without C++ build tools.
+   ```bash
+   npm install
+   npm run up
+   ```
+
+   The dashboard opens at http://127.0.0.1:4317 and walks you through the rest: choosing a question list, setting up your plan, and your first question. On Windows you can instead run `npm run shortcuts` once and start it from the desktop shortcut from then on (see below).
+
+The repo's `.npmrc` turns off package install scripts. That's deliberate: the SQLite driver ships ready-made binaries, and without it npm tries to compile it from source, which fails on machines without C++ build tools. `npm run up` creates the database and builds the extension on its first run.
 
 ### Run the dashboard
 
@@ -81,24 +85,22 @@ Import more lists any time from **Question library → Import a question list**,
 
 Each list in the plan can keep its **original order** (usually grouped by topic, good for learning one topic at a time) or **spread topics apart**: a random order in which the next question is on a different topic from the last, so the order doesn't hint at the technique. Set it per list under **Study plan → List order**; a spread list also gets a **Reshuffle** button. The topics come from the list's section headings (lines starting with `#` in a pasted list).
 
-### Create a plan
+### Set up your plan
 
-Click **Create study plan**. Everything can be changed later under *Study plan*. The defaults:
+After the first list, the dashboard asks four plain questions on one page:
 
-| Day | Default |
-|---|---|
-| Mon–Fri | 5 new questions |
-| Sat | Mandatory review of 12 questions from this week's cohort |
-| Sun | Mandatory review of the rest of the cohort |
-| Daily | Up to 5 spaced-repetition reviews (3 on review days) |
+1. **How much time do you have?** Light (2 new questions a day), Steady (3), Intense (5), or **By minutes**: pick minutes per day and each day is filled to fit, reviews first, with new questions in the time left (the [daily time budget](docs/SCHEDULING.md#daily-time-budget-optional)).
+2. **Which days do you study?** New questions come on these days. Reviews that are due show up every day.
+3. **Review the week's questions together at the weekend?** Yes adds a weekly review on the weekend days you don't study; No means each question just comes back when it's due.
+4. **Question order:** one topic at a time (the list's own order) or mixed topics (spread apart).
 
-Prefer to plan by time? Turn on the **daily time budget** (e.g. 90 minutes on weekdays, 2 hours at weekends): each day is filled by estimated minutes from your own timed sessions, reviews first, with new questions in the time left. See [docs/SCHEDULING.md](docs/SCHEDULING.md#daily-time-budget-optional).
+A summary line shows what that adds up to. Everything can be changed later under **Study plan**, including what the setup doesn't ask: how many spaced reviews a day at most (5, or 3 on weekly review days), how lists that share questions are handled, and light or skipped days ahead.
+
+Today then shows a short **Getting started** checklist (list, plan, first question, extension), and on a day without new questions it says why and when the next ones come. **Start one now** gets you going early; it counts toward the next study day, which then has one fewer.
 
 ### Install the Chrome extension
 
-```bash
-npm run ext:build        # → apps/extension/dist
-```
+Optional, but it saves your code, verdicts and time automatically. `npm run up` has already built it into `apps/extension/dist`.
 
 1. Go to `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, and pick `apps/extension/dist`.
 2. The options page opens. Keep the dashboard address as `http://127.0.0.1:4317`.

@@ -41,6 +41,30 @@ The first time the dashboard is opened on a day, the scheduler runs these steps.
 - **Weekend review.** Doing questions earlier in the week doesn't change how many there are, so the weekend review doesn't grow. Questions finished on Sunday get no weekend review (the cohort only holds questions finished *before* the review day); they get normal spaced-repetition reviews.
 - **Stats.** Analytics shows the weekly target (done / target) next to plan adherence, because adherence only counts what was assigned and can't show a missed day. Overdue counts aren't affected: they only depend on review due dates.
 
+- **Start one now** (dashboard) adds exactly one new question to today, on any day, with or without the time budget, and never adds reviews. It is shown where Do more today isn't (a day off, a week whose target is already reached, or with the time budget on); after a press it reads **Start another**.
+  - While this week's target has room, it counts toward this week, exactly like Do more today (missed days are made up first), even when no study days are left this week.
+  - Otherwise it counts toward the **next study day** (next week's first day with new questions): the question sits on today but is first scheduled for that day, so that day takes one fewer, and the Study plan calendar shows it lighter. Presses stop once that day's share is used up.
+  - This only changes how many questions a day *takes*. Progress, analytics and weekly reviews follow the day a question was actually finished.
+- **Empty days.** When today has no new questions, Today says why (not a study day, skipped, this week's questions already done, plan paused, plan not started, every list's questions used up) and when the next ones arrive (from the same projection as the Study plan calendar; with the time budget on, as a maximum).
+
+## Plans without weekly reviews
+
+Review days are optional. With none (Study plan: "—" on every day, or "No" in the plan setup), every finished question goes straight to spaced repetition: nothing is held for a weekend, a weak result is reviewed the next day, and there are no catch-up reviews. Days without new questions still show the spaced reviews due then.
+
+## Plan setup
+
+A new plan is set up from four plain choices; they only fill in the settings above, and Study plan shows the resulting numbers:
+
+| Choice | Settings |
+|---|---|
+| Light / Steady / Intense | 2 / 3 / 5 new questions on each study day, 0 on the others |
+| By minutes | Time budget on, the chosen minutes on every day; up to 5 new questions on study days |
+| Weekly review: yes | Review days on the weekend days without new questions (Sat 12 + Sun rest when both; just Sunday if both are study days) |
+| Weekly review: no | No review days |
+| Mixed topics | Every list set to spread topics apart |
+
+Everything else keeps its default (spaced reviews per day 5, 3 on review days; overlap and carry-over policies as above).
+
 ## Busy days ahead
 
 - **Light day.** In the Study plan calendar, a future day can be made light: N new questions (0 up to one less than its quota) and no automatic spaced-repetition picks. Reviews due that day stay due and show as overdue the next day; nothing is postponed silently. You can still pull reviews from the Review queue.
