@@ -49,6 +49,7 @@ body { margin: 0; background: var(--bg); color: var(--fg); font: 13px/1.45 -appl
 .brand { display: flex; align-items: center; gap: 6px; font-weight: 600; }
 .logo { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; background: var(--accent); color: #1a1a1a; font: 700 10px ui-monospace, monospace; }
 main, #session { padding: 12px; }
+main { display: flex; flex-direction: column; gap: 10px; }
 #session { display: flex; flex-direction: column; gap: 12px; }
 #session[hidden] { display: none; }
 .ptitle { font-weight: 600; font-size: 14px; }
