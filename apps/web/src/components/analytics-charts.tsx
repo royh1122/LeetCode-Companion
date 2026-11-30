@@ -24,10 +24,10 @@ interface Snapshot {
 
 /** Mastery stages are ordered, so they use one ordinal blue ramp (light → dark). */
 const MASTERY_SERIES = [
-  { key: "learning", name: "Learning", color: "var(--ramp-1)" },
-  { key: "needs_review", name: "Needs review", color: "var(--ramp-2)" },
-  { key: "improving", name: "Improving", color: "var(--ramp-3)" },
-  { key: "mastered", name: "Mastered", color: "var(--ramp-5)" },
+  { key: "learning", name: "Learning", color: "var(--mastery-learning)" },
+  { key: "needs_review", name: "Needs review", color: "var(--mastery-needs-review)" },
+  { key: "improving", name: "Improving", color: "var(--mastery-improving)" },
+  { key: "mastered", name: "Mastered", color: "var(--mastery-mastered)" },
 ];
 
 export function AnalyticsCharts({ weekly, snapshots, budgetOn = false }: { weekly: Week[]; snapshots: Snapshot[]; budgetOn?: boolean }) {
@@ -99,7 +99,7 @@ export function AnalyticsCharts({ weekly, snapshots, budgetOn = false }: { weekl
           x="label"
           series={[
             { key: "due", name: "Due", color: "var(--series-1)" },
-            { key: "overdue", name: "Overdue", color: "var(--series-2)" },
+            { key: "overdue", name: "Overdue", color: "var(--series-3)" },
           ]}
           note="Daily snapshot taken the first time the dashboard is opened each day."
         />

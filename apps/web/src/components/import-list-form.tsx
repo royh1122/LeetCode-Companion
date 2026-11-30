@@ -40,7 +40,7 @@ export function ImportListForm({ builtIns }: { builtIns: BuiltInList[] }) {
                 <p className="text-xs text-subtle">
                   {b.description}{" "}
                   {b.source ? (
-                    <a href={b.source} target="_blank" rel="noreferrer" className="text-accent hover:underline">
+                    <a href={b.source} target="_blank" rel="noreferrer" className="text-link hover:underline">
                       Source
                     </a>
                   ) : null}

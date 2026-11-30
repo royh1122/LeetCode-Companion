@@ -2,74 +2,90 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* LeetCode-like palette: neutral greys, an orange accent, LeetCode's difficulty colours.
+   Cards are set apart by layer colour (dark) or a faint shadow (light), not borders. */
 :root {
   color-scheme: light;
-  --bg: #fafaf9;
+  --bg: #f7f8fa;
   --surface: #ffffff;
-  --surface-2: #f4f4f3;
-  --surface-3: #ebebea;
-  --border: #e4e4e2;
-  --border-strong: #d1d1ce;
-  --fg: #0b0b0b;
-  --fg-muted: #52514e;
-  --fg-subtle: #8a8985;
-  --accent: #2a78d6;
-  --accent-soft: #e8f1fc;
-  --accent-fg: #ffffff;
-  --good: #0f7a0f;
-  --good-soft: #e6f4e6;
+  --surface-2: #f2f3f4;
+  --surface-3: #e7e8ea;
+  --border: rgba(0, 0, 0, 0.07);
+  --border-strong: rgba(0, 0, 0, 0.14);
+  --fill: rgba(0, 0, 0, 0.04);
+  --fill-2: rgba(0, 0, 0, 0.07);
+  --fill-3: rgba(0, 0, 0, 0.1);
+  --row-alt: rgba(0, 0, 0, 0.02);
+  --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.06), 0 2px 8px rgba(0, 0, 0, 0.04);
+  --fg: #262626;
+  --fg-muted: #595959;
+  --fg-subtle: #737373;
+  --accent: #ffa116;
+  --accent-soft: rgba(255, 161, 22, 0.14);
+  --accent-fg: #1a1a1a;
+  --link: #a85600;
+  --info: #0a6ad1;
+  --info-soft: rgba(0, 122, 255, 0.1);
+  --good: #1b7d3d;
+  --good-soft: rgba(45, 181, 93, 0.12);
   --warn: #9a6200;
-  --warn-soft: #fdf3dc;
-  --bad: #c03030;
-  --bad-soft: #fbe9e9;
-  --easy: #0d7d5c;
-  --medium: #a86500;
-  --hard: #c0392b;
-  --series-1: #2a78d6;
-  --series-2: #eb6834;
-  --series-3: #1baf7a;
-  --ramp-1: #86b6ef;
-  --ramp-2: #5598e7;
-  --ramp-3: #2a78d6;
-  --ramp-4: #1c5cab;
-  --ramp-5: #104281;
-  --grid: #ebebea;
+  --warn-soft: rgba(255, 184, 0, 0.16);
+  --bad: #cb2f2b;
+  --bad-soft: rgba(239, 71, 67, 0.1);
+  --easy: #008474;
+  --medium: #9e6a00;
+  --hard: #e71035;
+  --series-1: #ffa116;
+  --series-2: #00af9b;
+  --series-3: #ef4743;
+  --mastery-learning: #ffb800;
+  --mastery-needs-review: #ff2d55;
+  --mastery-improving: #00af9b;
+  --mastery-mastered: #2db55d;
+  --grid: #eeeeef;
   --chart-surface: #ffffff;
 }
 
 .dark {
   color-scheme: dark;
-  --bg: #121211;
-  --surface: #1a1a19;
-  --surface-2: #222220;
-  --surface-3: #2c2c2a;
-  --border: #2e2e2b;
-  --border-strong: #3d3d39;
-  --fg: #f0efec;
-  --fg-muted: #c3c2b7;
-  --fg-subtle: #8c8b83;
-  --accent: #3987e5;
-  --accent-soft: #1b2a3d;
-  --accent-fg: #ffffff;
-  --good: #4cc24c;
-  --good-soft: #17301a;
-  --warn: #f0b43c;
-  --warn-soft: #33290f;
-  --bad: #ef6f6f;
-  --bad-soft: #3a1b1b;
-  --easy: #3cc49a;
-  --medium: #e7a33a;
-  --hard: #f0786a;
-  --series-1: #3987e5;
-  --series-2: #d95926;
-  --series-3: #199e70;
-  --ramp-1: #184f95;
-  --ramp-2: #1c5cab;
-  --ramp-3: #2a78d6;
-  --ramp-4: #5598e7;
-  --ramp-5: #9ec5f4;
-  --grid: #2c2c2a;
-  --chart-surface: #1a1a19;
+  --bg: #1a1a1a;
+  --surface: #282828;
+  --surface-2: #333333;
+  --surface-3: #3e3e3e;
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --fill: rgba(255, 255, 255, 0.07);
+  --fill-2: rgba(255, 255, 255, 0.1);
+  --fill-3: rgba(255, 255, 255, 0.15);
+  --row-alt: rgba(255, 255, 255, 0.035);
+  --card-shadow: none;
+  --fg: #eff1f6;
+  --fg-muted: rgba(239, 241, 246, 0.75);
+  --fg-subtle: rgba(239, 241, 246, 0.55);
+  --accent: #ffa116;
+  --accent-soft: rgba(255, 161, 22, 0.15);
+  --accent-fg: #1a1a1a;
+  --link: #ffa116;
+  --info: #4da3ff;
+  --info-soft: rgba(10, 132, 255, 0.16);
+  --good: #2cbb5d;
+  --good-soft: rgba(44, 187, 93, 0.15);
+  --warn: #ffc01e;
+  --warn-soft: rgba(255, 192, 30, 0.15);
+  --bad: #f37774;
+  --bad-soft: rgba(239, 71, 67, 0.15);
+  --easy: #00b8a3;
+  --medium: #ffc01e;
+  --hard: #ff4e71;
+  --series-1: #ffa116;
+  --series-2: #00b8a3;
+  --series-3: #ef4743;
+  --mastery-learning: #ffc01e;
+  --mastery-needs-review: #ff375f;
+  --mastery-improving: #00b8a3;
+  --mastery-mastered: #2cbb5d;
+  --grid: #333333;
+  --chart-surface: #282828;
 }
 
 @theme inline {
@@ -79,12 +95,18 @@
   --color-surface-3: var(--surface-3);
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
+  --color-fill: var(--fill);
+  --color-fill-2: var(--fill-2);
+  --color-fill-3: var(--fill-3);
   --color-fg: var(--fg);
   --color-muted: var(--fg-muted);
   --color-subtle: var(--fg-subtle);
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
   --color-accent-fg: var(--accent-fg);
+  --color-link: var(--link);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
   --color-good: var(--good);
   --color-good-soft: var(--good-soft);
   --color-warn: var(--warn);
@@ -94,8 +116,9 @@
   --color-easy: var(--easy);
   --color-medium: var(--medium);
   --color-hard: var(--hard);
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, "Segoe UI", sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, "Cascadia Code", Consolas, monospace;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: Menlo, Monaco, Consolas, "Cascadia Code", "Courier New", monospace;
+  --shadow-card: var(--card-shadow);
 }
 
 html,
@@ -105,7 +128,6 @@ body {
 }
 
 body {
-  font-feature-settings: "cv11", "ss01";
   -webkit-font-smoothing: antialiased;
 }
 
@@ -116,6 +138,11 @@ body {
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* Striped table rows, LeetCode style (put on <tbody>). */
+.zebra > tr:nth-child(odd) {
+  background: var(--row-alt);
 }
 
 .tabular {

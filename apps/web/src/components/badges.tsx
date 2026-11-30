@@ -8,11 +8,11 @@ export function DifficultyBadge({ d, className }: { d: string; className?: strin
   return <span className={cn("text-xs font-medium", color, className)}>{d === "Unknown" ? "—" : d}</span>;
 }
 
-const MASTERY_STYLE: Record<Mastery, { tone: "neutral" | "accent" | "good" | "warn" | "bad"; icon: React.ReactNode }> = {
+const MASTERY_STYLE: Record<Mastery, { tone: "neutral" | "info" | "good" | "warn" | "bad"; icon: React.ReactNode }> = {
   not_started: { tone: "neutral", icon: <CircleDashed className="size-3" /> },
-  learning: { tone: "accent", icon: <CircleDot className="size-3" /> },
+  learning: { tone: "info", icon: <CircleDot className="size-3" /> },
   needs_review: { tone: "warn", icon: <TriangleAlert className="size-3" /> },
-  improving: { tone: "accent", icon: <RotateCcw className="size-3" /> },
+  improving: { tone: "info", icon: <RotateCcw className="size-3" /> },
   mastered: { tone: "good", icon: <CheckCircle2 className="size-3" /> },
 };
 
@@ -81,7 +81,7 @@ export const SESSION_TYPE_LABEL: Record<string, string> = {
 };
 
 export function SessionTypeBadge({ t }: { t: string }) {
-  const tone = t === "first_attempt" || t === "repeat_new" ? "accent" : "outline";
+  const tone = t === "first_attempt" || t === "repeat_new" ? "info" : "outline";
   return (
     <Badge tone={tone}>
       {t === "first_attempt" ? <Sparkles className="size-3" /> : null}

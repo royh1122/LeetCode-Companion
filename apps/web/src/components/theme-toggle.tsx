@@ -61,7 +61,7 @@ export function ThemeToggle() {
   ];
   const checked = opts.findIndex((o) => o.m === mode);
   return (
-    <div className="flex rounded-md border border-border p-0.5" role="radiogroup" aria-label="Theme" onKeyDown={onRadioGroupKeyDown}>
+    <div className="flex rounded-md bg-fill p-0.5" role="radiogroup" aria-label="Theme" onKeyDown={onRadioGroupKeyDown}>
       {opts.map((o, i) => (
         <button
           type="button"
@@ -72,7 +72,7 @@ export function ThemeToggle() {
           aria-label={o.label}
           title={o.label}
           onClick={() => set(o.m)}
-          className={cn("flex flex-1 items-center justify-center rounded py-1 text-muted", mode === o.m && "bg-surface-2 text-fg")}
+          className={cn("flex flex-1 items-center justify-center rounded py-1 text-muted", mode === o.m && "bg-fill-3 text-fg")}
         >
           {o.icon}
         </button>

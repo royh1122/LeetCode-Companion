@@ -8,7 +8,7 @@ export function ShowMore({ shown, total, step, params, path }: { shown: number; 
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-2.5 text-xs text-muted">
       <span>{total != null ? `Showing ${shown} of ${total}.` : `Showing the newest ${shown}.`}</span>
-      <Link href={`${path}?${q}`} scroll={false} className="text-accent hover:underline">
+      <Link href={`${path}?${q}`} scroll={false} className="text-link hover:underline">
         Show {step} more
       </Link>
     </div>

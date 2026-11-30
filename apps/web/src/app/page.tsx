@@ -91,7 +91,7 @@ function FinishedNotice({ sessionId, today }: { sessionId: string; today: string
   const outcome = s.outcome ? (OUTCOME_LABELS[s.outcome as Outcome]?.label ?? s.outcome) : null;
   const inDays = s.nextReviewDate ? diffDays(today, s.nextReviewDate) : null;
   return (
-    <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface px-4 py-2.5 text-sm">
+    <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface shadow-card px-4 py-2.5 text-sm">
       <span className="flex items-center gap-2">
         <CheckCircle2 className="size-4 text-good" aria-hidden />
         <span>
@@ -110,7 +110,7 @@ function FinishedNotice({ sessionId, today }: { sessionId: string; today: string
         </span>
       </span>
       <span className="flex items-center gap-3 text-xs">
-        <Link href={`/sessions/${s.id}`} className="text-accent hover:underline">
+        <Link href={`/sessions/${s.id}`} className="text-link hover:underline">
           Session
         </Link>
         <Link href="/" className="text-muted hover:text-fg" aria-label="Dismiss">
@@ -144,7 +144,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         <h1 className="text-xl font-semibold tracking-tight">Set up your study plan</h1>
         <p className="mb-6 mt-1 text-sm text-muted">
           {lists.length === 1 ? `Your list has ${lists[0]!.count} questions.` : `${lists.length} lists imported (${lists.reduce((a, l) => a + l.count, 0)} questions).`} A few quick choices and you&apos;re ready. Want another list too?{" "}
-          <Link href="/library" className="text-accent hover:underline">
+          <Link href="/library" className="text-link hover:underline">
             Import it first
           </Link>
           .
@@ -221,7 +221,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
             {v.isSkipped ? <Badge tone="outline">Day skipped</Badge> : null}
             {v.lightDay != null ? <Badge tone="outline">Light day · {v.lightDay} new, no automatic reviews</Badge> : null}
             {v.time?.light && !v.isSkipped ? <Badge tone="outline">Light day · {v.time.minutes} min</Badge> : null}
-            {v.isReviewDay ? <Badge tone="accent">Review day</Badge> : null}
+            {v.isReviewDay ? <Badge tone="info">Review day</Badge> : null}
             <PatternsToggle shown={showPatterns} />
           </p>
         </div>
@@ -279,7 +279,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           steps={gs.steps}
           firstQuestionAction={
             firstOpenNew ? (
-              <a href="#new-questions" className="text-xs text-accent hover:underline">
+              <a href="#new-questions" className="text-xs text-link hover:underline">
                 Start →
               </a>
             ) : ns.canStartOne ? (
@@ -343,7 +343,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
               {v.backlog.due ? (
                 <>
                   Reviews that are due wait in the{" "}
-                  <Link href="/reviews" className="text-accent hover:underline">
+                  <Link href="/reviews" className="text-link hover:underline">
                     Review queue
                   </Link>
                   .
@@ -422,7 +422,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         <p className="max-w-xl">
           <Inbox className="mr-1.5 inline size-3.5 align-[-2px]" />
           Practicing something off-plan? Open it from the{" "}
-          <Link href="/library" className="text-accent hover:underline">
+          <Link href="/library" className="text-link hover:underline">
             library
           </Link>
           , or just open it on LeetCode — the extension will offer to track it.

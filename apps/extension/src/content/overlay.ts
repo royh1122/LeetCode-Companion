@@ -18,24 +18,27 @@ let collapsed = false;
 
 const CSS = `
 :host { all: initial; }
-.wrap { position: fixed; right: 16px; bottom: 16px; z-index: 2147483646; font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: #0b0b0b; }
-.card { width: 300px; background: #fff; border: 1px solid #e4e4e2; border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.14); padding: 12px; }
+.wrap { position: fixed; right: 16px; bottom: 16px; z-index: 2147483646; font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: #262626; }
+.card { width: 300px; background: #fff; border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.14); padding: 12px; }
 .title { font-weight: 600; margin: 0 0 2px; }
-.sub { color: #52514e; font-size: 12px; margin: 0 0 10px; }
+.sub { color: #595959; font-size: 12px; margin: 0 0 10px; }
 .row { display: flex; gap: 6px; flex-wrap: wrap; }
-button { all: unset; cursor: pointer; border-radius: 6px; padding: 5px 10px; font-size: 12px; font-weight: 500; border: 1px solid #e4e4e2; background: #fff; color: #0b0b0b; }
-button:hover { background: #f4f4f3; }
-button.primary { background: #2a78d6; border-color: #2a78d6; color: #fff; }
-button.primary:hover { filter: brightness(1.08); }
-button:focus-visible { outline: 2px solid #2a78d6; outline-offset: 2px; }
-.pill { display: inline-flex; align-items: center; gap: 6px; background: #fff; border: 1px solid #e4e4e2; border-radius: 999px; padding: 4px 10px; box-shadow: 0 2px 10px rgba(0,0,0,.1); font-size: 12px; cursor: pointer; }
-.dot { width: 8px; height: 8px; border-radius: 50%; background: #0ca30c; }
-.x { position: absolute; top: 8px; right: 10px; border: none; padding: 2px 6px; color: #8a8985; }
+button { all: unset; cursor: pointer; border-radius: 6px; padding: 5px 10px; font-size: 12px; font-weight: 500; background: rgba(0,0,0,.05); color: #262626; }
+button:hover { background: rgba(0,0,0,.08); }
+button.primary { background: rgba(0,0,0,.08); font-weight: 600; }
+button.primary:hover { background: rgba(0,0,0,.12); }
+button:focus-visible { outline: 2px solid #ffa116; outline-offset: 2px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; background: #fff; border-radius: 999px; padding: 4px 10px; box-shadow: 0 2px 10px rgba(0,0,0,.14); font-size: 12px; cursor: pointer; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: #2cbb5d; }
+.x { position: absolute; top: 8px; right: 10px; padding: 2px 6px; background: transparent; color: #737373; }
 @media (prefers-color-scheme: dark) {
-  .wrap { color: #f0efec; }
-  .card, .pill, button { background: #1a1a19; border-color: #2e2e2b; color: #f0efec; }
-  button:hover { background: #222220; }
-  .sub { color: #c3c2b7; }
+  .wrap { color: #eff1f6; }
+  .card, .pill { background: #282828; box-shadow: 0 8px 28px rgba(0,0,0,.5); }
+  button { background: rgba(255,255,255,.08); color: #eff1f6; }
+  button:hover, button.primary { background: rgba(255,255,255,.12); }
+  button.primary:hover { background: rgba(255,255,255,.17); }
+  .x { background: transparent; color: rgba(239,241,246,.55); }
+  .sub { color: rgba(239,241,246,.75); }
 }
 `;
 

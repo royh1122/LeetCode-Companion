@@ -1,6 +1,4 @@
 import type { Metadata } from "next";
-import { GeistMono } from "geist/font/mono";
-import { GeistSans } from "geist/font/sans";
 import { Sidebar } from "@/components/sidebar";
 import { connection } from "next/server";
 import { getRevision } from "@lcc/db";
@@ -24,7 +22,7 @@ async function CurrentRevision() {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${GeistSans.variable} ${GeistMono.variable}`}>
+    <html lang="en" suppressHydrationWarning>
       <head>
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: a constant script (no user data) that sets the theme before first paint */}
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />

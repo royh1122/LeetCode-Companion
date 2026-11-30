@@ -59,7 +59,7 @@ export default async function SettingsPage() {
         <CardHeader
           title="Server mode"
           description="Use this dashboard from other devices (an iPad, another PC) over a private network such as Tailscale or your home Wi-Fi."
-          actions={serverModeOn(server) ? <Badge tone="accent">On</Badge> : <Badge tone="neutral">Off</Badge>}
+          actions={serverModeOn(server) ? <Badge tone="info">On</Badge> : <Badge tone="neutral">Off</Badge>}
         />
         <div className="space-y-2 p-4 text-sm">
           {serverModeOn(server) ? (
@@ -77,7 +77,7 @@ export default async function SettingsPage() {
           )}
           <p className="text-xs text-muted">
             Settings file: <code className="font-mono">{serverConfigFile}</code> (read when the dashboard starts; restart it after a change). How to set it up:{" "}
-            <a className="text-accent hover:underline" href={SERVER_MODE_DOCS} target="_blank" rel="noreferrer">
+            <a className="text-link hover:underline" href={SERVER_MODE_DOCS} target="_blank" rel="noreferrer">
               docs/SERVER_MODE.md
             </a>
             .

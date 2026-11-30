@@ -103,7 +103,7 @@ export default async function ProblemPage({ params }: { params: Promise<{ slug: 
         </SpoilerReveal>
       </header>
 
-      <div className="grid gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-5">
+      <div className="grid gap-px overflow-hidden rounded-lg bg-border shadow-card sm:grid-cols-5">
         {[
           ["Sessions", String(completed.length)],
           ["First attempted", completed[0]?.endedDate ?? "—"],

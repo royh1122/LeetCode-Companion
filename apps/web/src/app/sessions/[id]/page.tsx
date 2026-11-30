@@ -64,7 +64,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <SessionTypeBadge t={s.type} />
-            {s.status === "completed" ? <Badge tone="good">Completed</Badge> : s.status === "abandoned" ? <Badge tone="outline">Abandoned</Badge> : s.status === "paused" ? <Badge tone="warn">Paused</Badge> : <Badge tone="accent">In progress</Badge>}
+            {s.status === "completed" ? <Badge tone="good">Completed</Badge> : s.status === "abandoned" ? <Badge tone="outline">Abandoned</Badge> : s.status === "paused" ? <Badge tone="warn">Paused</Badge> : <Badge tone="info">In progress</Badge>}
             {interrupted ? <Badge tone="warn">Interrupted · last activity {relativeTime(s.lastActivityAt ?? s.startedAt)}</Badge> : null}
           </div>
           <h1 className="mt-2 text-xl font-semibold tracking-tight">

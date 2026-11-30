@@ -52,7 +52,7 @@ export function GettingStarted({ steps, firstQuestionAction }: { steps: GettingS
       title: "Connect the browser extension (optional)",
       hint: "Saves your code and time automatically.",
       action: (
-        <Link href="/settings#extension" className="text-xs text-accent hover:underline">
+        <Link href="/settings#extension" className="text-xs text-link hover:underline">
           How to connect →
         </Link>
       ),

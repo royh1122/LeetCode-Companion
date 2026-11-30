@@ -44,7 +44,7 @@ export default function ReviewsPage() {
                     {r.daysOverdue ? <Badge tone="warn">{r.daysOverdue}d overdue</Badge> : <Badge tone="neutral">due today</Badge>}
                     <span>· interval {r.due.intervalDays}d</span>
                     {r.due.lapses ? <span>· {r.due.lapses} lapse(s)</span> : null}
-                    {r.openAssignment ? <Badge tone="accent">On list: {ASSIGNMENT_TYPE_LABEL[r.openAssignment.type]}</Badge> : null}
+                    {r.openAssignment ? <Badge tone="info">On list: {ASSIGNMENT_TYPE_LABEL[r.openAssignment.type]}</Badge> : null}
                     {!r.openAssignment && r.waitsForWeekend ? <Badge tone="outline">Covered by this week&apos;s review day</Badge> : null}
                   </div>
                 </div>

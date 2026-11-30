@@ -34,7 +34,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
           ) : (
             <p className="text-sm">
               First choose a question list on{" "}
-              <a href="/" className="text-accent hover:underline">
+              <a href="/" className="text-link hover:underline">
                 Today
               </a>
               , then come back to set up your plan.
@@ -94,8 +94,8 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
                     {day.skipped ? <Badge tone="outline">Skipped</Badge> : null}
                     {day.lightNew != null ? <Badge tone="outline">Light</Badge> : null}
                     {day.budget ? <Badge tone={day.budget.lightMinutes != null ? "outline" : "neutral"}>{day.budget.lightMinutes != null ? `Light · ${day.budget.minutes} min` : `${day.budget.minutes} min`}</Badge> : null}
-                    {day.budget && day.budget.ceiling > 0 ? <Badge tone="accent">up to {day.budget.ceiling} new</Badge> : null}
-                    {day.newProblems.length ? <Badge tone="accent">{day.newProblems.length} new</Badge> : null}
+                    {day.budget && day.budget.ceiling > 0 ? <Badge tone="info">up to {day.budget.ceiling} new</Badge> : null}
+                    {day.newProblems.length ? <Badge tone="info">{day.newProblems.length} new</Badge> : null}
                     {day.mandatoryReviews ? <Badge tone="neutral">≤{day.mandatoryReviews} mandatory</Badge> : null}
                     {day.srsDue ? <Badge tone="neutral">{day.srsDue} SRS due</Badge> : null}
                   </span>
@@ -161,7 +161,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
               {showPatterns ? <span className="hidden w-40 truncate text-xs text-muted md:inline">{q.patterns[0]}</span> : null}
               <span className="hidden w-32 text-xs text-subtle sm:inline">{q.listName ?? (q.addedManually ? "Added" : "")}</span>
               {q.status !== "pending" ? <Badge tone={q.status === "done" ? "good" : "outline"}>{STATUS_LABEL[q.status]}</Badge> : null}
-              {q.addedManually && q.status === "pending" && practiced.has(q.problemId) ? <Badge tone="accent">As new</Badge> : null}
+              {q.addedManually && q.status === "pending" && practiced.has(q.problemId) ? <Badge tone="info">As new</Badge> : null}
               <QueueControls planId={plan.id} problemId={q.problemId} status={q.status} />
             </li>
           ))}

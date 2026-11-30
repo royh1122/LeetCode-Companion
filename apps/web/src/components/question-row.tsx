@@ -28,7 +28,7 @@ export function QuestionRow({ item, today, showPatterns }: { item: TodayItem; to
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted">
             {a.type === "weekend_review" ? (
-              <Badge tone="accent" title="Weekly review of the questions you finished this week">
+              <Badge tone="info" title="Weekly review of the questions you finished this week">
                 Weekly
               </Badge>
             ) : a.type === "srs_review" ? (
@@ -42,7 +42,7 @@ export function QuestionRow({ item, today, showPatterns }: { item: TodayItem; to
             {a.type === "manual" ? <Badge tone="outline">Added</Badge> : null}
             {a.note && !item.carriedOver && a.type !== "manual" ? <span className="text-subtle">· {a.note}</span> : null}
             {inactive ? <Badge tone="outline">{a.status === "skipped" ? "Skipped" : "Postponed"}</Badge> : null}
-            {a.status === "in_progress" ? <Badge tone="accent">In progress</Badge> : null}
+            {a.status === "in_progress" ? <Badge tone="info">In progress</Badge> : null}
             {item.estimate && !done && !inactive ? (
               <span className="tabular text-subtle" title={`Estimate: ${item.estimate.reason}`}>
                 · ~{item.estimate.minutes} min

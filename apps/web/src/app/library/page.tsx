@@ -38,7 +38,7 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
   return (
     <div className="space-y-5">
       <PageHeader title="Question library" description={`${rows.length} question${rows.length === 1 ? "" : "s"}${active ? " match" : ""}. One record per problem, however many lists contain it.`} />
-      <details className="rounded-lg border border-border bg-surface px-4 py-3 text-sm" open={!lists.length}>
+      <details className="rounded-lg bg-surface shadow-card px-4 py-3 text-sm" open={!lists.length}>
         <summary className="cursor-pointer font-medium">Import a question list</summary>
         <div className="mt-3 max-w-2xl">
           <ImportListForm builtIns={builtInListsFor(lists)} />
@@ -137,7 +137,7 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
                 <th className="px-4 py-2" />
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody className="zebra">
               {rows.slice(0, limit).map(({ problem: p, stats: s }) => (
                 <tr key={p.id} className="hover:bg-surface-2">
                   <td className="tabular px-4 py-2 font-mono text-xs text-subtle">{p.frontendId}</td>

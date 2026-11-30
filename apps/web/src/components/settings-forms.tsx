@@ -54,7 +54,7 @@ function BrowserTimeZone({ current, onUse }: { current: string; onUse: (tz: stri
   }, []);
   if (!tz || tz === current) return null;
   return (
-    <button type="button" className="text-xs text-accent hover:underline" onClick={() => onUse(tz)}>
+    <button type="button" className="text-xs text-link hover:underline" onClick={() => onUse(tz)}>
       Use this computer&apos;s time zone ({tz})
     </button>
   );
@@ -185,10 +185,10 @@ export function DataControls() {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <a href="/api/export" className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-surface px-3 text-sm font-medium hover:bg-surface-2">
+        <a href="/api/export" className="inline-flex h-8 items-center gap-1.5 rounded-md bg-fill px-3 text-sm font-medium hover:bg-fill-2">
           <Download className="size-4" /> Export JSON
         </a>
-        <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface px-3 text-sm font-medium hover:bg-surface-2">
+        <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md bg-fill px-3 text-sm font-medium hover:bg-fill-2">
           <Upload className="size-4" /> Import JSON
           <input
             type="file"

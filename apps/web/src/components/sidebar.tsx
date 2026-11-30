@@ -67,7 +67,7 @@ export function Sidebar() {
         type="button"
         aria-expanded={open}
         aria-controls="main-nav"
-        className="fixed left-3 top-3 z-40 rounded-md border border-border bg-surface p-1.5 md:hidden"
+        className="fixed left-3 top-3 z-40 rounded-md bg-surface p-1.5 shadow-card md:hidden"
         aria-label={open ? "Close navigation" : "Open navigation"}
         onClick={() => setOpen((o) => !o)}
       >
@@ -79,7 +79,7 @@ export function Sidebar() {
         // Off-screen on a narrow screen: keep it out of the tab order and away from screen readers.
         inert={narrow && !open}
         className={cn(
-          "fixed inset-y-0 left-0 z-30 flex w-56 shrink-0 flex-col border-r border-border bg-surface transition-transform md:sticky md:top-0 md:h-screen md:translate-x-0",
+          "fixed inset-y-0 left-0 z-30 flex w-56 shrink-0 flex-col border-r border-border bg-bg transition-transform md:border-transparent md:sticky md:top-0 md:h-screen md:translate-x-0",
           open ? "translate-x-0" : "-translate-x-full",
         )}
       >
@@ -89,7 +89,7 @@ export function Sidebar() {
           <button
             type="button"
             aria-controls="main-nav"
-            className="nav-rail-toggle ml-auto hidden rounded-md p-1 text-muted hover:bg-surface-2 hover:text-fg md:inline-flex"
+            className="nav-rail-toggle ml-auto hidden rounded-md p-1 text-muted hover:bg-fill hover:text-fg md:inline-flex"
             aria-label={rail ? "Expand sidebar" : "Collapse sidebar to icons"}
             title={rail ? "Expand sidebar" : "Collapse sidebar"}
             onClick={() => setRail(!rail)}
@@ -109,7 +109,7 @@ export function Sidebar() {
               aria-current={isActive(href) ? "page" : undefined}
               className={cn(
                 "flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm transition-colors",
-                isActive(href) ? "bg-surface-2 font-medium text-fg" : "text-muted hover:bg-surface-2 hover:text-fg",
+                isActive(href) ? "bg-fill-2 font-medium text-fg" : "text-muted hover:bg-fill hover:text-fg",
               )}
             >
               <Icon className="size-4 shrink-0" />

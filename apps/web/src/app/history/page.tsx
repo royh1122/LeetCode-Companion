@@ -95,7 +95,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
                   <th className="px-4 py-2 font-medium">Final</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody className="zebra">
                 {rows.map(({ session: s, problem: p }) => (
                   <tr key={s.id} className="align-top hover:bg-surface-2">
                     <td className="tabular whitespace-nowrap px-4 py-2 text-xs text-muted">{formatDateTime(s.endedAt ?? s.startedAt, tz)}</td>

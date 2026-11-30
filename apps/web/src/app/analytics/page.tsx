@@ -9,24 +9,24 @@ import { pct } from "@/lib/utils";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Analytics" };
 
-const RAMP: Record<string, string> = {
+const MASTERY_COLOR: Record<string, string> = {
   not_started: "var(--surface-3)",
-  learning: "var(--ramp-1)",
-  needs_review: "var(--ramp-2)",
-  improving: "var(--ramp-3)",
-  mastered: "var(--ramp-5)",
+  learning: "var(--mastery-learning)",
+  needs_review: "var(--mastery-needs-review)",
+  improving: "var(--mastery-improving)",
+  mastered: "var(--mastery-mastered)",
 };
 
 function MasteryBar({ counts, total }: { counts: Record<string, number>; total: number }) {
   return (
     <div>
       <div className="flex h-3 w-full gap-[2px] overflow-hidden rounded" role="img" aria-label={MASTERY_STATES.map((m) => `${MASTERY_LABELS[m]} ${counts[m] ?? 0}`).join(", ")}>
-        {MASTERY_STATES.map((m) => (counts[m] ? <div key={m} title={`${MASTERY_LABELS[m]}: ${counts[m]}`} style={{ width: `${((counts[m] ?? 0) / Math.max(1, total)) * 100}%`, background: RAMP[m] }} /> : null))}
+        {MASTERY_STATES.map((m) => (counts[m] ? <div key={m} title={`${MASTERY_LABELS[m]}: ${counts[m]}`} style={{ width: `${((counts[m] ?? 0) / Math.max(1, total)) * 100}%`, background: MASTERY_COLOR[m] }} /> : null))}
       </div>
       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
         {MASTERY_STATES.map((m) => (
           <span key={m} className="flex items-center gap-1.5">
-            <span className="size-2.5 rounded-sm" style={{ background: RAMP[m] }} aria-hidden />
+            <span className="size-2.5 rounded-sm" style={{ background: MASTERY_COLOR[m] }} aria-hidden />
             {MASTERY_LABELS[m]} <span className="tabular text-fg">{counts[m] ?? 0}</span>
           </span>
         ))}
@@ -115,7 +115,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
               <th className="w-56 px-4 py-2 font-medium">Mastery</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-border">
+          <tbody className="zebra">
             {a.topics.map((t) => (
               <tr key={t.topic} className="hover:bg-surface-2">
                 <td className="px-4 py-2">
@@ -139,7 +139,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
                     aria-label={`Mastery: ${MASTERY_STATES.map((m) => `${MASTERY_LABELS[m]} ${t.mastery[m] ?? 0}`).join(", ")}`}
                     title={MASTERY_STATES.map((m) => `${MASTERY_LABELS[m]}: ${t.mastery[m] ?? 0}`).join(" · ")}
                   >
-                    {MASTERY_STATES.map((m) => (t.mastery[m] ? <div key={m} style={{ width: `${(t.mastery[m]! / t.problems) * 100}%`, background: RAMP[m] }} /> : null))}
+                    {MASTERY_STATES.map((m) => (t.mastery[m] ? <div key={m} style={{ width: `${(t.mastery[m]! / t.problems) * 100}%`, background: MASTERY_COLOR[m] }} /> : null))}
                   </div>
                 </td>
               </tr>

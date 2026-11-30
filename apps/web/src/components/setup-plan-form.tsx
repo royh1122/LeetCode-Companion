@@ -17,7 +17,7 @@ const WEEK = [1, 2, 3, 4, 5, 6, 0];
 /** One selectable card: a native radio or checkbox inside its label (keyboard and screen readers work as usual). */
 function Choice({ type, name, checked, onChange, title, hint }: { type: "radio" | "checkbox"; name: string; checked: boolean; onChange: () => void; title: string; hint?: string }) {
   return (
-    <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-sm has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent">
+    <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-transparent bg-fill px-3 py-2 text-sm has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent">
       <input type={type} name={name} checked={checked} onChange={onChange} className="mt-0.5 size-4 shrink-0 accent-[var(--accent)] focus-visible:outline-none" />
       <span>
         <span className="font-medium">{title}</span>
@@ -89,7 +89,7 @@ export function SetupPlanForm({ today, lists }: { today: string; lists: { slug: 
         <legend className="mb-2 text-sm font-semibold">2. Which days do you study?</legend>
         <div className="flex flex-wrap gap-2">
           {WEEK.map((d) => (
-            <label key={d} className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-sm has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent">
+            <label key={d} className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-transparent bg-fill px-2.5 py-1.5 text-sm has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent">
               <input type="checkbox" checked={days.includes(d)} onChange={() => toggleDay(d)} className="size-4 accent-[var(--accent)] focus-visible:outline-none" />
               {WEEKDAY_SHORT[d]}
             </label>

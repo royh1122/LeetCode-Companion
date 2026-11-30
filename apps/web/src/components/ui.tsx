@@ -7,11 +7,11 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
-        primary: "bg-accent text-accent-fg hover:brightness-110 shadow-sm",
-        secondary: "bg-surface border border-border text-fg hover:bg-surface-2",
-        ghost: "text-muted hover:bg-surface-2 hover:text-fg",
-        danger: "bg-surface border border-border text-bad hover:bg-bad-soft",
-        link: "text-accent hover:underline underline-offset-4 px-0 h-auto",
+        primary: "bg-fill-2 font-semibold text-fg hover:bg-fill-3",
+        secondary: "bg-fill text-fg hover:bg-fill-2",
+        ghost: "text-muted hover:bg-fill hover:text-fg",
+        danger: "bg-fill text-bad hover:bg-bad-soft",
+        link: "text-link hover:underline underline-offset-4 px-0 h-auto",
       },
       size: {
         sm: "h-7 px-2.5 text-xs",
@@ -31,15 +31,15 @@ export function Button({ className, variant, size, type = "button", ...props }: 
   return <button type={type} className={cn(buttonVariants({ variant, size }), className)} {...props} />;
 }
 
-export const badgeVariants = cva("inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium leading-none whitespace-nowrap", {
+export const badgeVariants = cva("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium leading-none whitespace-nowrap", {
   variants: {
     tone: {
-      neutral: "bg-surface-2 text-muted border border-border",
-      accent: "bg-accent-soft text-accent",
+      neutral: "bg-fill-2 text-muted",
+      info: "bg-info-soft text-info",
       good: "bg-good-soft text-good",
       warn: "bg-warn-soft text-warn",
       bad: "bg-bad-soft text-bad",
-      outline: "border border-border text-muted",
+      outline: "bg-fill text-muted",
     },
   },
   defaultVariants: { tone: "neutral" },
@@ -50,7 +50,7 @@ export function Badge({ className, tone, ...props }: React.HTMLAttributes<HTMLSp
 }
 
 export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("rounded-lg border border-border bg-surface", className)} {...props} />;
+  return <div className={cn("rounded-lg bg-surface shadow-card", className)} {...props} />;
 }
 
 export function CardHeader({ title, description, actions, className }: { title: React.ReactNode; description?: React.ReactNode; actions?: React.ReactNode; className?: string }) {
@@ -66,7 +66,7 @@ export function CardHeader({ title, description, actions, className }: { title: 
 }
 
 export const inputClass =
-  "h-8 w-full rounded-md border border-border bg-surface px-2.5 text-sm text-fg placeholder:text-subtle focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50";
+  "h-8 w-full rounded-md border border-transparent bg-fill px-2.5 text-sm text-fg placeholder:text-subtle focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50";
 
 export function Input({ className, ...props }: React.InputHTMLAttributes<HTMLInputElement>) {
   return <input className={cn(inputClass, className)} {...props} />;
@@ -95,7 +95,7 @@ export function Progress({ value, max, className, label }: { value: number; max:
 }
 
 export function Kbd({ children }: { children: React.ReactNode }) {
-  return <kbd className="rounded border border-border bg-surface-2 px-1 font-mono text-[10px] text-muted">{children}</kbd>;
+  return <kbd className="rounded bg-fill-2 px-1 font-mono text-[10px] text-muted">{children}</kbd>;
 }
 
 export function EmptyState({ icon, title, children, className }: { icon?: React.ReactNode; title: string; children?: React.ReactNode; className?: string }) {
