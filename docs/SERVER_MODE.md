@@ -100,7 +100,7 @@ The code works once, for 10 minutes, and stops working after 5 wrong tries. The 
 
 ## Removing a device
 
-**Settings → Devices → Remove.** That browser's extension stops syncing at once, and its side panel asks you to pair again. Everything it already synced stays. Anything it captured while removed stays queued and syncs after you pair it again.
+**Settings → Devices → Remove.** That browser's extension stops syncing at once, and its side panel asks you to pair again. Everything it already synced stays. Anything it captured while removed stays queued and syncs after you pair it again. If you pair it with a different dashboard instead, the queued captures (code and notes included) go to that one.
 
 ## Backups and moving
 

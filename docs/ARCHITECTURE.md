@@ -15,7 +15,7 @@ LeetCode-Companion/
 └── docs/
 ```
 
-Business rules live in exactly one place. The extension imports URL and verdict parsing from `@lcc/shared/leetcode`. The server validates every incoming event with the same Zod schemas (`@lcc/shared/events`). Scheduling never runs in the browser.
+Business rules live in exactly one place. The extension imports URL and verdict parsing from `@lcc/shared/leetcode`. The server validates every incoming event with the same Zod schemas (exported from `@lcc/shared`). Scheduling never runs in the browser.
 
 ## Data model (SQLite)
 
@@ -25,7 +25,7 @@ Business rules live in exactly one place. The extension imports URL and verdict 
 | `study_lists`, `study_list_problems` | Curated lists with their own ordering and group names (many-to-many). |
 | `study_plans` | Settings (JSON, validated by `planSettingsSchema`), start date, time zone, active/paused/archived. |
 | `plan_queue` | Ordered problems the plan introduces as new: pending / assigned / done / skipped as practiced / removed. |
-| `plan_skips`, `plan_light_days`, `plan_days` | Skipped days; light days (fewer new questions, no automatic reviews); records that a day's allocation already ran (idempotency). |
+| `plan_skips`, `plan_light_days`, `plan_days` | Skipped days; light days (fewer new questions and no automatic spaced-repetition picks; with the time budget on, a number of minutes instead); records that a day's allocation already ran (idempotency). |
 | `assignments` | Planned tasks. Partial unique indexes: one *open* task per (problem, type); one weekend review per (problem, cohort week). |
 | `sessions` | Every attempt (UUID, which the extension can create offline): timing (started/ended, paused time, extension active time, manual override), reflection, reveals, recommended vs. chosen next review. Partial unique index: one open session per problem. |
 | `submissions` | Code versions + judge results. Unique on platform id; unique fingerprint fallback. `kind` = submit or run. `attribution` = bound / inferred / manual / none. |
@@ -44,7 +44,7 @@ Business rules live in exactly one place. The extension imports URL and verdict 
 
 - Pages are server components that read SQLite directly through `@lcc/db`. They are always dynamic, never cached.
 - Mutations are server actions (`apps/web/src/lib/actions.ts`); Next.js checks their origin.
-- **Live updates:** a tiny client component polls `/api/revision`, a counter bumped by every write, every 3 seconds and calls `router.refresh()` when it changes. That's how extension captures appear without reloading. Client-side state such as half-typed notes survives the refresh.
+- **Live updates:** a tiny client component polls `/api/revision`, a counter bumped whenever your data changes, every 3 seconds and calls `router.refresh()` when it changes. That's how extension captures appear without reloading. Client-side state such as half-typed notes survives the refresh.
 - Autosave fields save after 800 ms idle, on blur and when the field leaves the page (in-app navigation). They show *Saving… / Saved / Not saved — retrying* and warn before unload while dirty.
   - The same text can be edited in another tab or in the extension's side panel. Each save sends the text the field last saw stored; if the stored text has changed since, nothing is written and the field shows the other version with **Keep mine** / **Use the other version**.
   - A field with no unsaved edits follows the stored text after a refresh.
@@ -100,6 +100,7 @@ LeetCode page ──(MAIN world: fetch/XHR observer)──postMessage──▶ i
 | Scheduler | `packages/scheduler/test` | Pure unit tests |
 | Database / services | `packages/db/test` | In-memory SQLite with real migrations and made-up sample lists (`sampleLists()`); full simulated weeks |
 | Extension logic | `apps/extension/test` | Controller with in-memory storage and a fake API; LeetCode-shaped fixtures |
+| First-run E2E | `tests/e2e/onboarding-flow.ts` | Guided plan setup on an empty plan, the getting-started checklist and Start one now |
 | Dashboard E2E | `tests/e2e/ui-flow.ts` | Playwright against the running app |
 | Extension E2E | `tests/e2e/extension-flow.ts` | Built extension in Chromium + real dashboard + stub LeetCode at real URLs, including study-plan pickup |
 | Security boundary | `tests/e2e/boundary.ts` | Plain HTTP checks of Host (including server-mode and forwarded hosts), Origin, cross-site, key, pairing and header rules against the dashboard the E2E run starts (in server mode with one extra address) |

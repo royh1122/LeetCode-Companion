@@ -13,7 +13,7 @@
 | Page type | A single-page app: switching problems usually doesn't reload the page. | High |
 | CSP | Scripts declared with `"world": "MAIN"` in the manifest are injected by Chrome and bypass page CSP. LeetHub-3.0 uses the same approach. | High |
 | Bot protection | leetcode.com sits behind Cloudflare. Headless automation receives a challenge page. | Verified |
-| Terms of Service | An automated summary of https://leetcode.com/terms/ (Nov 2026; not a verbatim read) reports bans on crawling, scraping and spidering the service and on processes that run while you are not logged in, and says LeetCode's content is its property. It found no clause about browser extensions. This extension does none of those: it runs only in your logged-in tab and reads what the page already loaded. Read the terms yourself; you are responsible for your use. | Summary only |
+| Terms of Service | An automated summary of https://leetcode.com/terms/ (Nov 2026; not a verbatim read) reports bans on crawling, scraping and spidering the service and on processes that run while you are not logged in, and says LeetCode's content is its property. It found no clause about browser extensions. This extension does none of those: it runs only in LeetCode tabs you open yourself and reads what the page already loaded. Read the terms yourself; you are responsible for your use. | Summary only |
 
 ## Approach chosen
 
@@ -21,7 +21,7 @@ The extension **observes your normal browser activity; it never makes requests t
 
 1. A MAIN-world content script wraps `window.fetch` and `XMLHttpRequest`.
    - It passes every request through unchanged.
-   - It inspects only submit, run and check requests, plus GraphQL requests whose body asks for `studyPlanV2Detail`, reading the request body and a *clone* of the response. The clone is taken as soon as the response arrives, before the page can read the body.
+   - It inspects only submit, run and check requests, plus GraphQL requests whose body asks for `studyPlanV2Detail`, reading the request body and the response: for `fetch`, a *clone* taken as soon as the response arrives, before the page can read the body; for `XMLHttpRequest`, the response text once it has loaded.
    - All other traffic, including every other GraphQL call, is ignored. Errors inside the hook are swallowed so the page can't break.
 2. Captured data is posted to the isolated content script with `window.postMessage`. The message is checked for the same window, the same origin and its shape, then forwarded to the service worker.
 3. The service worker attributes it to the session bound to that tab (same problem only), queues sync events, and sends them to the dashboard it is paired with. A submit or run is only accepted for the problem open in that tab, and a verdict only for a submit or run it saw.
@@ -73,7 +73,7 @@ The extension **observes your normal browser activity; it never makes requests t
 
 - **bound:** the tab was bound to that session and the problem matches.
 - **inferred:** no binding, but exactly one session for that problem was open at submission time (labeled "Auto-linked").
-- **none:** anything ambiguous. These show up as *Unlinked submissions* on the question page and in Settings, where you can link them manually. Nothing is guessed silently.
+- **none:** anything ambiguous. These show up as *Unlinked submissions* on the question page, where you can link them manually, and are listed in Settings. Nothing is guessed silently.
 
 ## Extension ↔ dashboard security
 

@@ -83,7 +83,7 @@ Open http://127.0.0.1:4317. The first screen asks you to import a question list.
 
 Import more lists any time from **Question library → Import a question list**, then add them to your plan under **Study plan → List order**. Importing under the name of an existing list replaces that list's questions; if your plan already uses the list, new questions join the end of the queue. Importing a list only fills in problem details that are missing, and never touches your history.
 
-Each list in the plan can keep its **original order** (usually grouped by topic, good for learning one topic at a time) or **spread topics apart**: a random order in which the next question is on a different topic from the last, so the order doesn't hint at the technique. Set it per list under **Study plan → List order**; a spread list also gets a **Reshuffle** button. The topics come from the list's section headings (lines starting with `#` in a pasted list).
+Each list in the plan can keep its **original order** (usually grouped by topic, good for learning one topic at a time) or **spread topics apart**: a random order in which the next question is on a different topic from the last whenever possible, so the order doesn't hint at the technique. Set it per list under **Study plan → List order**; a spread list also gets a **Reshuffle** button. The topics come from the list's section headings (lines starting with `#` in a pasted list).
 
 ### Set up your plan
 
@@ -91,12 +91,12 @@ After the first list, the dashboard asks four plain questions on one page:
 
 1. **How much time do you have?** Light (2 new questions a day), Steady (3), Intense (5), or **By minutes**: pick minutes per day and each day is filled to fit, reviews first, with new questions in the time left (the [daily time budget](docs/SCHEDULING.md#daily-time-budget-optional)).
 2. **Which days do you study?** New questions come on these days. Reviews that are due show up every day.
-3. **Review the week's questions together at the weekend?** Yes adds a weekly review on the weekend days you don't study; No means each question just comes back when it's due.
+3. **Review the week's questions together at the weekend?** Yes adds a weekly review on the weekend days you don't study (Sunday if you study both); No means each question just comes back when it's due.
 4. **Question order:** one topic at a time (the list's own order) or mixed topics (spread apart).
 
 A summary line shows what that adds up to. Everything can be changed later under **Study plan**, including what the setup doesn't ask: how many spaced reviews a day at most (5, or 3 on weekly review days), how lists that share questions are handled, and light or skipped days ahead.
 
-Today then shows a short **Getting started** checklist (list, plan, first question, extension), and on a day without new questions it says why and when the next ones come. **Start one now** gets you going early; it counts toward the next study day, which then has one fewer.
+Today then shows a short **Getting started** checklist (list, plan, first question, extension), and on a day without new questions it says why and when the next ones come. **Start one now** gets you going early: it counts toward this week while the weekly target has room, otherwise toward the next study day, which then has one fewer.
 
 ### Install the Chrome extension
 
@@ -206,7 +206,7 @@ Then click reload on the extension's card in `chrome://extensions` and refresh y
 - Session lifecycle; history is preserved across repeat attempts.
 - Submission dedup and attribution (bound / inferred / unlinked → manual link).
 - Idempotent sync and offline session aliasing; export/import round trip.
-- Dashboard E2E: start practice (opens a LeetCode tab tagged with the session) → autosaved notes → manual submission → finish via keyboard → Today and the question page update, history lists it, and the other pages render. The runner creates the plan beforehand with new questions on every day, so the end-to-end tests pass on any weekday; the plan-creation form itself is not exercised by them.
+- Dashboard E2E: start practice (opens a LeetCode tab tagged with the session) → autosaved notes → manual submission → finish via keyboard → Today and the question page update, history lists it, and the other pages render. The runner creates the plan beforehand with new questions on every day, so the end-to-end tests pass on any weekday. Before that, a first-run flow goes through the guided plan setup and checks the getting-started checklist, Start one now (at weekends) and the numbers the setup chose.
 - Extension E2E with the **real built extension in Chromium** against the real dashboard, using a stand-in LeetCode page served at real `leetcode.com/problems/...` URLs that issues the same Submit/Run/check requests:
   - pairing by code through a server-mode address works (the dashboard's line pasted into the options page), and a bad key is rejected;
   - removing the device in Settings stops its sync, and pairing again with a new code delivers what was queued meanwhile;
