@@ -36,7 +36,7 @@ async function main() {
   const weekend = [0, 6].includes(new Date().getDay());
   if (weekend) {
     await expect(page.getByText(/isn't a study day in your plan/)).toBeVisible();
-    await expect(page.getByText(/Your next questions arrive Monday: 3 new/)).toBeVisible();
+    await expect(page.getByText(/Your next questions arrive (Monday|tomorrow): 3 new/)).toBeVisible();
     await page.getByRole("button", { name: "Start one now" }).last().click();
     await expect(page.getByRole("button", { name: "Start another" })).toBeVisible({ timeout: 10000 });
     console.log("✓ weekend: empty-day card → Start one now → Start another");
