@@ -16,12 +16,21 @@ delete process.env.LCC_DB_PATH; // would otherwise name the database file outsid
 async function main() {
   const db = await import("@lcc/db");
   const { addDays, localDateBounds, startOfWeek, toLocalDate } = await import("@lcc/shared");
+  const content = await import("./demo-content");
   const d = db.openDb();
-  db.importStudyLists(d, db.sampleLists());
+  // The bundled Tech Interview Handbook list (MIT), so the demo shows real question titles; topic tags are added from demo-content.
+  const lists = db.builtInLists().map(({ list }) => ({
+    ...list,
+    planSubGroups: list.planSubGroups.map((g) => ({
+      ...g,
+      questions: g.questions.map((q) => ({ ...q, topicTags: (content.TOPICS[q.titleSlug] ?? []).map((name) => ({ name, slug: name.toLowerCase().replace(/[^a-z0-9]+/g, "-") })) })),
+    })),
+  }));
+  db.importStudyLists(d, lists);
   const tz = db.getAppSettings(d).timeZone;
   const today = toLocalDate(Date.now(), tz);
   const start = addDays(startOfWeek(today), -35);
-  db.createPlan(d, { name: "Interview prep", startDate: start, timeZone: tz }, localDateBounds(start, tz).start + 8 * 3_600_000);
+  db.createPlan(d, { name: "Interview prep", startDate: start, timeZone: tz, settings: { newPerWeekday: [0, 2, 2, 2, 2, 2, 0] } }, localDateBounds(start, tz).start + 8 * 3_600_000);
 
   let seed = 42;
   const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
@@ -31,8 +40,12 @@ async function main() {
     return xs[xs.length - 1]!;
   };
   const at = (date: string, h: number, m = 0) => localDateBounds(date, tz).start + h * 3_600_000 + m * 60_000;
-  const notesBank = ["Two pointers from both ends.", "Hash map of seen values → index.", "Sliding window, shrink while invalid.", "Monotonic stack keeps candidates.", "BFS level by level.", "DP over prefix; dp[i] depends on i-1, i-2."];
-  const mistakesBank = ["Off-by-one on the right boundary", "Forgot the empty input case", "Didn't skip duplicates", "Integer overflow in mid computation", "Mutated input while iterating"];
+  const topicOf = (slug: string) => content.TOPICS[slug]?.[0] ?? "Array";
+  const noteFor = (slug: string) => {
+    if (content.INSIGHTS[slug]) return content.INSIGHTS[slug]!;
+    const bank = content.NOTES[topicOf(slug)] ?? content.NOTES.Array!;
+    return bank[Math.floor(rnd() * bank.length)]!;
+  };
   let subId = 700000000;
 
   for (let day = 0; day < 35; day++) {
@@ -54,7 +67,8 @@ async function main() {
         const last = k === attempts - 1;
         const verdict = last && outcome !== "failed" ? "Accepted" : pick(["Wrong Answer", "Time Limit Exceeded", "Runtime Error"] as const, [5, 2, 1]);
         const at2 = t0 + Math.round(((k + 1) / attempts) * dur * 60_000);
-        const code = `class Solution:\n    def solve(self, nums):\n        # attempt ${k + 1}\n        seen = {}\n        for i, x in enumerate(nums):\n            if x in seen:\n                return [seen[x], i]\n${last ? "            seen[target - x] = i\n" : "            seen[x] = i\n"}        return []\n`;
+        const real = content.SOLUTIONS[it.problem.slug];
+        const code = real ? (verdict === "Accepted" ? real.right : real.wrong) : content.stubSolution(it.problem.slug, k + 1);
         const { submission } = db.recordSubmission(d, { problemId: it.problem.id, claimedSessionId: session.id, kind: "submit", platformSubmissionId: String(subId++), lang: "python3", code, submittedAt: at2, captureSource: "extension_network" });
         db.applyJudgeResult(d, { problemId: it.problem.id, claimedSessionId: session.id, kind: "submit", platformSubmissionId: submission.platformSubmissionId!, verdict, statusCode: verdict === "Accepted" ? 10 : 11, runtime: verdict === "Accepted" ? `${1 + Math.floor(rnd() * 60)} ms` : null, memory: "17.4 MB", totalCorrect: verdict === "Accepted" ? 50 : 20, totalTestcases: 50, lang: "python3", judgedAt: at2 + 2000 });
       }
@@ -65,15 +79,19 @@ async function main() {
         {
           outcome,
           hintsUsed: outcome === "hints",
-          notes: rnd() < 0.7 ? notesBank[Math.floor(rnd() * notesBank.length)] : null,
-          mistakes: outcome !== "easy" && rnd() < 0.5 ? mistakesBank[Math.floor(rnd() * mistakesBank.length)] : null,
+          notes: rnd() < 0.7 ? noteFor(it.problem.slug) : null,
+          mistakes: outcome !== "easy" && rnd() < 0.5 ? content.MISTAKES[Math.floor(rnd() * content.MISTAKES.length)] : null,
         },
         t0 + dur * 60_000 + 30_000,
       );
-      if (!review && rnd() < 0.4) db.saveNotes(d, it.problem.id, { insight: notesBank[Math.floor(rnd() * notesBank.length)]!, timeComplexity: "O(n)", spaceComplexity: "O(n)" });
+      if (!review && (content.SOLUTIONS[it.problem.slug] || rnd() < 0.4)) {
+        const [timeComplexity, spaceComplexity] = content.complexity(topicOf(it.problem.slug));
+        db.saveNotes(d, it.problem.id, { insight: noteFor(it.problem.slug), timeComplexity, spaceComplexity });
+      }
       minute += dur + 3;
     }
   }
+  db.updateAppSettings(d, { gettingStartedHidden: true }); // a demo user has long finished setting up
   db.getTodayView(d); // materialize today
   console.log(`Demo data written to ${dir}. Start it with: npm run dev:demo`);
   d.$client.close();
