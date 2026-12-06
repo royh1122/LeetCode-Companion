@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import * as schema from "./schema";
 import { migrateLegacyPairing } from "./devices";
+import { migrateReviewRules } from "./sessions";
 
 /** Works for both the root database and a transaction handle. */
 export type Db = BaseSQLiteDatabase<"sync", Database.RunResult, typeof schema>;
@@ -130,6 +131,10 @@ export function openDb(file: string = defaultDbPath(), opts: OpenOptions = {}): 
       migrate(db as never, { migrationsFolder: folder });
     }
     migrateLegacyPairing(db); // one-time; a no-op afterwards
+    // Once per review-rules version; review dates change, so keep a backup of the old ones.
+    migrateReviewRules(db, () => {
+      if (existed && !opts.skipBackup) backupDatabaseSync(sqlite, "pre-review-rules");
+    });
   }
   return db;
 }

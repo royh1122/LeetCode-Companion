@@ -120,11 +120,15 @@ These are defaults, and all are editable in Settings.
 |---|---|---|
 | Failed / needed hints | 1 day | resets to 1 day; streak → 0; counts a *lapse* only if the problem was in the review stage or on a success streak (not while still learning) |
 | Struggled | 3 days | shrinks a long interval to ×0.5, but never below 3 days or above the previous interval |
-| Independent | 7 days | previous × 2 (7 → 14 → 28 …) |
+| Independent | 7 days | previous × 2 (7 → 14 → 28 …), less if done early (below) |
 | Easy | 21 days | previous × 2.5 |
 
 - The maximum interval is 180 days.
 - Growth only applies on top of an existing independent streak, so one lucky "easy" after struggles doesn't jump straight to months.
+- **Early reviews grow by the days that passed.** A review done before its interval was up (a weekend review a few days after the first solve, a review pulled early, free practice) grows the interval only for the days that actually went by: `previous + (multiplier − 1) × days since the last review`, never below the outcome's first interval. A question solved Monday and reviewed independently on Saturday gets 7 + 5 = 12 days; solved Friday, 7 + 1 = 8. On time or late, the full multiplier applies.
+- **Spaced reviews avoid the review days.** A review of 3 days or more that would fall on one of the plan's review days (by default Saturday and Sunday, which hold the weekly review) moves to a nearby other day: within 1 day for intervals under a week, 2 under 21 days, 3 beyond, further (up to 3) only if nothing is free that close. Which of the nearby days is picked depends on the problem, so moved reviews spread over the week instead of piling onto Friday and Monday. A next-day check after failed or hints is never moved. A plan without review days moves nothing, so reviews can fall on any day. Dates you pick yourself and postponements are kept as they are.
+  - Without these two rules, every weekly review restarted a problem's interval on Saturday, and because the default intervals are multiples of a week (7, 14, 28 …), its spaced reviews stayed on Saturdays for good.
+  - Upgrading re-derives every problem's review state once under these rules, after a backup (`pre-review-rules`). History is replayed as if the rules had always applied, so most dates move, but none moves into the past: a review that would now have been due earlier is due today (or stays on its old date if that was already overdue), until its next session.
 - **Review state is derived.** It is re-computed by replaying every completed session in order, applying any date you picked instead of the recommendation. History is never reset; only the interval changes.
 
 ## Mastery (deterministic)

@@ -608,8 +608,11 @@ describe("flexible weekly plan", () => {
     const early = getTodayView(db, at(MON, 10)).sections.srs.find((i) => i.problem.id === inTwo)!;
     expect(early.assignment.note).toBe("Done early");
     solveAt(db, [early], MON, 11);
-    // The next interval counts from the day it was actually done: 7 × 2 = 14 days from Monday.
-    expect(getProblemDetail(db, early.problem.slug, at(MON, 12))!.reviewState!.nextDueDate).toBe(addDays(MON, 14));
+    // The next interval counts from the day it was actually done, and done 5 days into a 7-day
+    // interval it grows by those 5 days: 12 days from Monday is a Saturday (a review day), so it
+    // moves to an allowed day within 2 days (Thursday, Friday or Monday).
+    const due = getProblemDetail(db, early.problem.slug, at(MON, 12))!.reviewState!.nextDueDate!;
+    expect([addDays(MON, 10), addDays(MON, 11), addDays(MON, 14)]).toContain(due);
     expect(getReviewQueue(db, at(MON, 12)).earlyAvailable).toEqual([]);
   });
 });

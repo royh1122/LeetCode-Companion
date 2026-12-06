@@ -1,9 +1,10 @@
 import { and, asc, desc, eq, inArray, lte, ne, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
-import { computeNextReview, overrideNextReview, type ReviewStateCore } from "@lcc/scheduler";
+import { computeNextReview, nudgeOffDays, overrideNextReview, type ReviewStateCore } from "@lcc/scheduler";
 import {
   OPEN_SESSION_STATUSES,
   localDateBounds,
+  planSettingsSchema,
   toLocalDate,
   type AppSettings,
   type LocalDate,
@@ -13,9 +14,9 @@ import {
   type SessionType,
 } from "@lcc/shared";
 import type { Db } from "./client";
-import { bumpRevision, getAppSettings } from "./meta";
+import { bumpRevision, getAppSettings, getMeta, setMeta } from "./meta";
 import { getNotes, saveNotes } from "./notes";
-import { appMeta, assignments, planQueue, reviewState, sessions, submissions, type Assignment, type ReviewState, type Session } from "./schema";
+import { appMeta, assignments, planQueue, reviewState, sessions, studyPlans, submissions, type Assignment, type ReviewState, type Session } from "./schema";
 
 export class DomainError extends Error {
   constructor(
@@ -253,6 +254,27 @@ function toCore(r: ReviewState | null | undefined): ReviewStateCore | null {
 }
 
 /**
+ * Weekdays (0 = Sunday) that spaced reviews are moved off: the active plan's weekly review days,
+ * which already carry the cohort review. Empty without a plan or review days, so reviews can fall
+ * on any day. Reads the plan row directly (plans.ts imports this module).
+ */
+export function avoidedReviewWeekdays(db: Db): Set<number> {
+  const row = db
+    .select({ settings: studyPlans.settings })
+    .from(studyPlans)
+    .where(inArray(studyPlans.status, ["active", "paused"]))
+    .orderBy(desc(studyPlans.id))
+    .get();
+  const parsed = row ? planSettingsSchema.safeParse(row.settings) : null;
+  return new Set(parsed?.success ? parsed.data.reviewDays.map((r) => r.weekday) : []);
+}
+
+/** The recommended next review after a session: the SRS step, then moved off the review days. */
+function nextReview(prev: ReviewStateCore | null, outcome: Outcome, date: LocalDate, settings: AppSettings, avoid: ReadonlySet<number>, problemId: number): ReviewStateCore {
+  return nudgeOffDays(computeNextReview(prev, outcome, date, settings.srs), avoid, problemId, settings.srs);
+}
+
+/**
  * Review state is *derived*: replay every completed session in order, applying
  * the per-session override where the user picked a date. A postponement is kept
  * unless a later session superseded it.
@@ -276,10 +298,11 @@ export function recomputeReviewState(
     if (existing) db.delete(reviewState).where(eq(reviewState.problemId, problemId)).run();
     return null;
   }
+  const avoid = avoidedReviewWeekdays(db);
   let st: ReviewStateCore | null = null;
   for (const s of done) {
     const date = s.endedDate ?? toLocalDate(s.endedAt ?? s.startedAt, settings.timeZone);
-    st = computeNextReview(st, s.outcome as Outcome, date, settings.srs);
+    st = nextReview(st, s.outcome as Outcome, date, settings, avoid, problemId);
     if (s.id === refreshSessionId && st.nextDueDate) {
       db.update(sessions)
         .set({ recommendedReviewDate: st.nextDueDate, ...(s.nextReviewOverridden ? {} : { nextReviewDate: st.nextDueDate }) })
@@ -309,11 +332,45 @@ export function recomputeReviewState(
   return db.select().from(reviewState).where(eq(reviewState.problemId, problemId)).get() ?? null;
 }
 
+/** Bumped when the review-date rules change, so every problem's stored state is re-derived once. */
+export const REVIEW_RULES_VERSION = "2";
+const REVIEW_RULES_KEY = "review_rules_version";
+
+/**
+ * Re-derive every practiced problem's review state under the current rules, once per rules
+ * version (v2: early reviews grow by the days that passed; spaced reviews move off review days).
+ * A date never moves into the past: a review that comes out earlier than both its old date and
+ * today is held at the earlier of the two (as a postponement, so it lasts until the problem's next
+ * session), rather than turning up overdue for days it was never shown as due.
+ * `beforeChange` runs first when there is review state to rewrite (openDb takes a backup there).
+ * Runs on every open; does nothing once the stored version matches.
+ */
+export function migrateReviewRules(db: Db, beforeChange?: () => void, now = Date.now()): void {
+  if (getMeta(db, REVIEW_RULES_KEY) === REVIEW_RULES_VERSION) return;
+  const hasState = db.select({ id: reviewState.problemId }).from(reviewState).limit(1).get();
+  if (hasState) beforeChange?.();
+  db.transaction((tx) => {
+    const settings = getAppSettings(tx);
+    const today = toLocalDate(now, settings.timeZone);
+    const old = new Map(tx.select().from(reviewState).all().map((r) => [r.problemId, r.nextDueDate]));
+    const ids = tx.selectDistinct({ id: sessions.problemId }).from(sessions).where(eq(sessions.status, "completed")).all();
+    for (const { id } of ids) {
+      const fresh = recomputeReviewState(tx, id, settings);
+      const before = old.get(id);
+      if (!fresh?.nextDueDate || !before) continue;
+      const floor = before < today ? before : today;
+      if (fresh.nextDueDate < floor) tx.update(reviewState).set({ nextDueDate: floor, postponedTo: floor, updatedAt: now }).where(eq(reviewState.problemId, id)).run();
+    }
+    setMeta(tx, REVIEW_RULES_KEY, REVIEW_RULES_VERSION);
+    if (hasState) bumpRevision(tx);
+  });
+}
+
 /** What the scheduler would recommend if this session ended now with `outcome`. */
 export function recommendNextReview(db: Db, problemId: number, outcome: Outcome, today: LocalDate): { date: LocalDate; intervalDays: number } {
   const settings = getAppSettings(db);
   const prev = db.select().from(reviewState).where(eq(reviewState.problemId, problemId)).get();
-  const next = computeNextReview(toCore(prev), outcome, today, settings.srs);
+  const next = nextReview(toCore(prev), outcome, today, settings, avoidedReviewWeekdays(db), problemId);
   return { date: next.nextDueDate!, intervalDays: next.intervalDays };
 }
 
