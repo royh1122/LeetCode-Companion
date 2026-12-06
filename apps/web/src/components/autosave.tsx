@@ -12,6 +12,18 @@ import { Button, Textarea } from "./ui";
 type SaveFn = (value: string, base: string) => Promise<{ ok: boolean; error?: string; conflict?: string }>;
 type Status = "idle" | "dirty" | "saving" | "saved" | "error" | "conflict";
 
+/** Every mounted box's "save now", so an action that reads the stored text can wait for them. */
+const mounted = new Set<() => Promise<void>>();
+
+/**
+ * Save every box on the page that has unsaved text and wait until it is stored (a box waiting on
+ * a conflict decision is left alone). Call before an action that reads these fields on the server,
+ * such as finishing a session.
+ */
+export function flushAutosaves(): Promise<void> {
+  return Promise.all([...mounted].map((f) => f())).then(() => undefined);
+}
+
 /**
  * Textarea that autosaves after a short pause, on blur and when it leaves the page. Shows honest
  * status: "Saving…", "Saved", or "Not saved — retrying". Unsaved text stays in the box.
@@ -58,7 +70,16 @@ export function AutosaveTextarea({
   /** Text this box saved itself: a page refresh that was already under way may still deliver it. */
   const ownSaves = useRef<string[]>([]);
 
-  const flush = async () => {
+  // Saves run one after another: a blur save and a save before Finish must not both send the
+  // same text with the same base (the second would look like a conflict).
+  const chain = useRef<Promise<void>>(Promise.resolve());
+  const flush = () => {
+    chain.current = chain.current.then(saveNow, saveNow);
+    return chain.current;
+  };
+  const flushRef = useRef(flush);
+  flushRef.current = flush;
+  const saveNow = async () => {
     if (timer.current) clearTimeout(timer.current);
     const v = latest.current;
     if (v === lastSaved.current) return;
@@ -102,7 +123,10 @@ export function AutosaveTextarea({
       if (latest.current !== lastSaved.current) e.preventDefault();
     };
     window.addEventListener("beforeunload", before);
+    const saveForAction = () => (inConflict.current ? Promise.resolve() : flushRef.current());
+    mounted.add(saveForAction);
     return () => {
+      mounted.delete(saveForAction);
       window.removeEventListener("beforeunload", before);
       if (timer.current) clearTimeout(timer.current);
       // Leaving the page (in-app navigation) before the pause elapsed: save now, don't drop it.

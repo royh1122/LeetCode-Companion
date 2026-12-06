@@ -467,17 +467,17 @@ export function rescheduleAssignment(db: Db, id: number, to: LocalDate, now = Da
     // A past date would only make the task vanish (a review pick expires, a new question looks carried over).
     if (to < today) throw new DomainError("past_date", "Pick today or a later day.");
     if (a.type === "srs_review") {
-      // An SRS pick is just "due"; postponing moves the due date and frees today's slot.
+      // An SRS pick is just "due"; postponing moves the due date and frees today's slot. It is
+      // already due today, so only a later day means anything, and a started one stays put.
+      if (to <= today) throw new DomainError("past_date", "Pick a later day to postpone a review.");
+      if (a.status === "in_progress") throw new DomainError("in_progress", "This review is in progress: finish or abandon it first.");
       tx.update(reviewState).set({ nextDueDate: to, postponedTo: to, updatedAt: Date.now() }).where(eq(reviewState.problemId, a.problemId)).run();
       tx.update(assignments).set({ status: "postponed", note: `Postponed to ${to}`, updatedAt: Date.now() }).where(eq(assignments.id, id)).run();
-      if (to <= today) {
-        tx.insert(assignments)
-          .values({ planId: a.planId, problemId: a.problemId, type: "srs_review", scheduledDate: to, originalDate: a.originalDate, position: nextPosition(tx, to, "srs_review") })
-          .run();
-      }
     } else {
+      // "Started early" marks a question charged to a later study day (see isCarriedIn): keep it.
+      const note = a.note === STARTED_EARLY ? STARTED_EARLY : `Rescheduled from ${a.scheduledDate}`;
       tx.update(assignments)
-        .set({ scheduledDate: to, note: `Rescheduled from ${a.scheduledDate}`, position: nextPosition(tx, to, a.type), updatedAt: Date.now() })
+        .set({ scheduledDate: to, note, position: nextPosition(tx, to, a.type), updatedAt: Date.now() })
         .where(eq(assignments.id, id))
         .run();
     }

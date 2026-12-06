@@ -79,3 +79,16 @@ describe("effectiveBaseUrl", () => {
     expect(effectiveBaseUrl("laptop.tail.ts.net", null, "gopher", on)).toBe("http://laptop.tail.ts.net");
   });
 });
+
+describe("decideRequest: browsers without Fetch Metadata", () => {
+  it("refuses an API GET whose Referer is another site, and allows our own or none", () => {
+    const api = { path: "/api/export" };
+    expect(allowed({ ...api, referer: "https://evil.example/page" })).toBe(false);
+    expect(allowed({ ...api, referer: "http://127.0.0.1:4317/settings" })).toBe(true);
+    expect(allowed({ ...api, referer: "https://laptop.tail.ts.net/settings" })).toBe(true);
+    expect(allowed({ ...api })).toBe(true);
+    // With Fetch Metadata the header decides, as before; pages are not checked against Referer.
+    expect(allowed({ ...api, secFetchSite: "same-origin", referer: "https://evil.example/" })).toBe(true);
+    expect(allowed({ path: "/", referer: "https://evil.example/" })).toBe(true);
+  });
+});

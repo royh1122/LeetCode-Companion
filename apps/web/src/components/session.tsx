@@ -7,6 +7,7 @@ import { OUTCOMES, OUTCOME_LABELS, VERDICTS, addDays, effectiveDuration, elapsed
 import { abandonSession, deleteSubmissionAction, finishSessionAction, linkSubmissionAction, logSubmissionManually, pauseSession, resumeSession, revealInSession } from "@/lib/actions";
 import { onRadioGroupKeyDown, radioTabIndex } from "@/lib/radio";
 import { cn, formatDateTime } from "@/lib/utils";
+import { flushAutosaves } from "./autosave";
 import { VerdictBadge } from "./badges";
 import { CodeBlock } from "./code";
 import { Badge, Button, Input, Kbd, Label, Select, Textarea } from "./ui";
@@ -203,6 +204,8 @@ export function ReflectionForm({
     start(async () => {
       if (!outcome) return setError("Pick how it went first.");
       setError(null);
+      // Notes and complexity typed a moment ago must be stored before the finish reads them.
+      await flushAutosaves();
       const r = await finishSessionAction(
         sessionId,
         {

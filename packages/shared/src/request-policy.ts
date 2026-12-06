@@ -22,6 +22,8 @@ export interface RequestFacts {
   secFetchMode: string | null;
   secFetchDest: string | null;
   forwardedHost: string | null;
+  /** Checked only for API calls from a browser that sends no Sec-Fetch-Site (an older one). */
+  referer?: string | null;
 }
 
 export type RequestVerdict = { allow: true } | { allow: false; status: 403; reason: string };
@@ -54,16 +56,20 @@ export function decideRequest(req: RequestFacts, config: ServerConfig): RequestV
   }
   // Other API routes: this dashboard's own pages only.
   if (foreign) return deny("Cross-site request blocked");
-  if (origin) {
-    let originHost: string;
+  // Same origin, or a server-mode address (a proxy may rewrite Host to 127.0.0.1:port).
+  const ours = (url: string) => {
+    let h: string;
     try {
-      originHost = new URL(origin).host.toLowerCase();
+      h = new URL(url).host.toLowerCase();
     } catch {
-      return deny("Forbidden origin");
+      return false;
     }
-    // Same origin, or a server-mode address (a proxy may rewrite Host to 127.0.0.1:port).
-    if (originHost !== effectiveHost && !isConfiguredHost(originHost, config)) return deny("Forbidden origin");
-  }
+    return h === effectiveHost || isConfiguredHost(h, config);
+  };
+  if (origin && !ours(origin)) return deny("Forbidden origin");
+  // A plain GET (e.g. a link to /api/export) carries no Origin; without Fetch Metadata the
+  // Referer is the only sign of where it came from, so a foreign one is refused.
+  if (!site && !origin && req.referer && !ours(req.referer)) return deny("Cross-site request blocked");
   return ALLOW;
 }
 

@@ -1,6 +1,6 @@
-import { SESSION_TEXT_FIELDS, type ExtensionContext, type ProblemHint, type Reflection, type SessionText, type SyncEvent, type SyncEventType, type Verdict } from "@lcc/shared";
+import { SESSION_TEXT_FIELDS, type ProblemHint, type Reflection, type SessionText, type SyncEvent, type SyncEventType, type Verdict } from "@lcc/shared";
 import { applyHeartbeat, displayActiveMs, isActive, type ActivityState } from "./activity";
-import type { Api, ApiError } from "./api";
+import type { Api, ApiError, PanelContext } from "./api";
 import { normalizeDashboardUrl } from "./dashboard-url";
 import type { CapturedList, Intercepted } from "./intercept";
 import type { KV } from "./storage";
@@ -49,6 +49,7 @@ export interface LocalSession {
   isReview: boolean;
   submissions: LocalSubmission[];
   recommendations: Record<string, string> | null;
+  timeZone?: string;
   outcome?: string | null;
   endedAt?: number | null;
   lastActivitySentAt?: number;
@@ -75,7 +76,7 @@ export interface TabState {
   sessionId: string | null;
   /** When offering: an open session (local or on the server) that could be resumed. */
   resumable: { id: string; startedAt: number; source: "local" | "server" } | null;
-  context: (ExtensionContext & { recommendations?: Record<string, string> | null }) | null;
+  context: PanelContext | null;
   /** When `context` was fetched; refreshed after a session for this problem finishes and syncs. */
   contextAt?: number;
   captureReady: boolean;
@@ -117,8 +118,8 @@ function brief(e: SyncEvent): SyncEvent {
 /**
  * An event that left the queue without being applied.
  * - Rejected by the dashboard (it recorded why): display only, payload dropped.
- * - `held`: the dashboard kept failing on it, so it was set aside to let the rest sync. It keeps
- *   its full payload and can be sent again (`retryFailed`); it is never discarded.
+ * - `held`: set aside after repeated dashboard errors on this event or another event for its
+ *   session. It keeps its full payload so `retryFailed` can resend it.
  */
 export interface FailedEvent {
   event: SyncEvent;
@@ -242,6 +243,15 @@ export class Controller {
     const cfg = await this.getConfig();
     const seq = ((await this.deps.local.get<number>("seq")) ?? 0) + 1;
     const event = { id: this.uuid(), clientId: cfg.clientId, seq, createdAt: this.now(), type, payload } as SyncEvent;
+    const sessionId = event.payload.sessionId;
+    const failed = sessionId ? await this.failed() : [];
+    const blocker = failed.find((f) => f.held && f.event.payload.sessionId === sessionId);
+    if (blocker) {
+      // Keep new changes behind the held events for this session until the user retries.
+      const held: FailedEvent = { event, error: blocker.error, at: event.createdAt, held: true };
+      await this.deps.local.set({ seq, failed: [...failed, held] });
+      return;
+    }
     let q = await this.queue();
     if (opts.coalesceKey) {
       // Activity/notes are cumulative snapshots: only the latest unsent one matters.
@@ -405,7 +415,7 @@ export class Controller {
     });
   }
 
-  private newLocal(id: string, problem: ProblemHint, startedAt: number, ctx: ExtensionContext & { recommendations?: Record<string, string> | null } | null): LocalSession {
+  private newLocal(id: string, problem: ProblemHint, startedAt: number, ctx: PanelContext | null): LocalSession {
     return {
       id,
       problem,
@@ -416,6 +426,7 @@ export class Controller {
       isReview: (ctx?.problem?.sessionCount ?? 0) > 0,
       submissions: [],
       recommendations: ctx?.recommendations ?? null,
+      timeZone: ctx?.timeZone,
       updatedAt: this.now(),
     };
   }
@@ -787,12 +798,21 @@ export class Controller {
             await this.lock(async () => {
               const q = await this.queue();
               const ids = new Set(batch.map((b) => b.event.id));
-              if (batch.length === 1 && batch[0]!.attempts >= 5) {
-                // Set the culprit aside (visible in the panel) so everything behind it can sync.
-                // It keeps its payload and can be sent again from the panel.
+              const head = batch[0]!;
+              // A newer edit can replace the failing event while the request is in flight.
+              if (batch.length === 1 && head.attempts >= 5 && q.some(({ event }) => event.id === head.event.id)) {
+                // Hold related events too, so they cannot reach the dashboard before the culprit.
+                const sessionId = head.event.payload.sessionId;
+                const held: SyncEvent[] = [];
+                const keep = q.filter(({ event }) => {
+                  if (event.id !== head.event.id && (!sessionId || event.payload.sessionId !== sessionId)) return true;
+                  held.push(event);
+                  return false;
+                });
+                const at = this.now();
                 const failed = await this.failed();
-                failed.push({ event: batch[0]!.event, error: message, at: this.now(), held: true });
-                await this.deps.local.set({ queue: q.filter((x) => !ids.has(x.event.id)), failed: capFailed(failed) });
+                failed.push(...held.map((event) => ({ event, error: message, at, held: true })));
+                await this.deps.local.set({ queue: keep, failed: capFailed(failed) });
               } else {
                 await this.deps.local.set({ queue: q.map((x) => (ids.has(x.event.id) ? { ...x, attempts: x.attempts + 1 } : x)) });
               }
@@ -873,7 +893,8 @@ export class Controller {
     return this.lock(async () => {
       const sessions = await this.sessions();
       const q = await this.queue();
-      const pendingFor = new Set(q.map((x) => (x.event.payload as { sessionId?: string }).sessionId));
+      const pendingFor = new Set(q.map((x) => x.event.payload.sessionId));
+      for (const f of await this.failed()) if (f.held) pendingFor.add(f.event.payload.sessionId);
       let reached = false;
       let confirmedDashboard = false;
       for (const s of Object.values(sessions)) {

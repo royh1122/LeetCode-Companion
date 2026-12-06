@@ -233,7 +233,8 @@ describe("scheduling edge cases", () => {
     rescheduleAssignment(db, a.assignment.id, TUE, at(TUE, 9)); // today is fine
     const p = getProblemBySlug(db, "two-sum")!;
     logManualAttempt(db, { problemId: p.id, date: MON, outcome: "independent" });
-    expect(() => postponeReview(db, p.id, MON, at(TUE, 9))).toThrow(/today or a later day/);
+    expect(() => postponeReview(db, p.id, MON, at(TUE, 9))).toThrow(/later day/);
+    expect(() => postponeReview(db, p.id, TUE, at(TUE, 9))).toThrow(/later day/); // already due today: nothing to postpone
     expect(() => setDayMode(db, plan.id, WED, { mode: "light", newQuota: 5 }, at(TUE, 9))).toThrow(/0 to 4/);
     setDayMode(db, plan.id, WED, { mode: "light", newQuota: 4 }, at(TUE, 9));
     expect(getLightDays(db, plan.id).get(WED)).toBe(4);

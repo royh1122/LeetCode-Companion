@@ -18,6 +18,7 @@ export function proxy(req: NextRequest) {
       secFetchMode: h.get("sec-fetch-mode"),
       secFetchDest: h.get("sec-fetch-dest"),
       forwardedHost: h.get("x-forwarded-host"),
+      referer: h.get("referer"),
     },
     serverConfig(),
   );

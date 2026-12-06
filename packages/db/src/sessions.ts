@@ -326,7 +326,9 @@ export function recomputeReviewState(
     reviewCount: final.reviewCount,
     firstPracticedDate: first.endedDate ?? toLocalDate(first.endedAt ?? first.startedAt, settings.timeZone),
     postponedTo,
-    updatedAt: Date.now(),
+    // While a postponement stands, updatedAt keeps marking when it was set: a session that ended
+    // after that clears it (clearPostponementIfSuperseded), so a replay must not move the mark.
+    updatedAt: postponedTo && existing ? existing.updatedAt : Date.now(),
   };
   db.insert(reviewState).values(values).onConflictDoUpdate({ target: reviewState.problemId, set: values }).run();
   return db.select().from(reviewState).where(eq(reviewState.problemId, problemId)).get() ?? null;
@@ -486,9 +488,11 @@ export function finishSession(db: Db, id: string, reflection: Reflection, endedA
     const fresh = getSession(tx, id)!;
     fillEmptyProblemComplexity(tx, fresh);
     completeAssignmentsFor(tx, fresh, end, endedDate);
-    recomputeReviewState(tx, s.problemId, settings);
+    // The replay is the source of truth: it also refreshes this session's recommended date, which
+    // the cached review state above can't know after a settings change or for an older session.
+    recomputeReviewState(tx, s.problemId, settings, id);
     bumpRevision(tx);
-    return fresh;
+    return getSession(tx, id)!;
   });
 }
 
@@ -625,11 +629,11 @@ export function logManualAttempt(
       })
       .returning()
       .get();
-    const rec = recommendNextReview(tx, input.problemId, input.outcome, input.date);
-    tx.update(sessions).set({ recommendedReviewDate: rec.date, nextReviewDate: rec.date }).where(eq(sessions.id, session.id)).run();
     clearPostponementIfSuperseded(tx, input.problemId, endedAt);
     completeAssignmentsFor(tx, { ...session }, endedAt, input.date);
-    recomputeReviewState(tx, input.problemId, settings);
+    // Replaying sets this attempt's recommended date from the history before it, even when it is
+    // logged for a day earlier than sessions already recorded.
+    recomputeReviewState(tx, input.problemId, settings, session.id);
     bumpRevision(tx);
     return getSession(tx, session.id)!;
   });
@@ -638,7 +642,7 @@ export function logManualAttempt(
 /** Postpone a problem's next review (keeps history; a later session supersedes it). */
 export function postponeReview(db: Db, problemId: number, to: LocalDate, now = Date.now()) {
   db.transaction((tx) => {
-    if (to < toLocalDate(now, getAppSettings(tx).timeZone)) throw new DomainError("past_date", "Pick today or a later day.");
+    if (to <= toLocalDate(now, getAppSettings(tx).timeZone)) throw new DomainError("past_date", "Pick a later day.");
     const rs = tx.select().from(reviewState).where(eq(reviewState.problemId, problemId)).get();
     if (!rs) throw new DomainError("no_review_state", "Problem has no review history yet");
     tx.update(reviewState).set({ nextDueDate: to, postponedTo: to, updatedAt: Date.now() }).where(eq(reviewState.problemId, problemId)).run();

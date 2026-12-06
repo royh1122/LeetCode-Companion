@@ -20,6 +20,8 @@ COPY apps/extension/package.json apps/extension/
 COPY packages/shared/package.json packages/shared/
 COPY packages/scheduler/package.json packages/scheduler/
 COPY packages/db/package.json packages/db/
+# .npmrc (ignore-scripts) is deliberately not copied yet: here better-sqlite3's install script runs,
+# fetching or compiling the native binary for this image's platform with the tools above.
 RUN npm ci
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1

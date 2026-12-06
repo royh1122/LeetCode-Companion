@@ -41,7 +41,8 @@ export function attributeSubmission(db: Db, problemId: number, claimedSessionId:
   return { sessionId: null, attribution: "none" };
 }
 
-function markFirstAccepted(db: Db, sessionId: string | null, at: number) {
+/** Record an Accepted submit time on its session if it is the earliest one so far. */
+export function markFirstAccepted(db: Db, sessionId: string | null, at: number) {
   if (!sessionId) return;
   const s = getSession(db, sessionId);
   if (s && (s.firstAcceptedAt == null || at < s.firstAcceptedAt)) {

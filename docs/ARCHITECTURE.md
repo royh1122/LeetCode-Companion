@@ -23,7 +23,7 @@ Business rules live in exactly one place. The extension imports URL and verdict 
 |---|---|
 | `problems` | One row per LeetCode problem. Unique on `(platform, slug)`, and on `(platform, platform_question_id)` when known. Holds topics and editable study patterns. |
 | `study_lists`, `study_list_problems` | Curated lists with their own ordering and group names (many-to-many). |
-| `study_plans` | Settings (JSON, validated by `planSettingsSchema`), start date, time zone, active/paused/archived. |
+| `study_plans` | Settings (JSON, validated by `planSettingsSchema`), start date, time zone (recorded only; scheduling uses the app settings' time zone, which the first plan's setup fills in on a fresh install), active/paused/archived. |
 | `plan_queue` | Ordered problems the plan introduces as new: pending / assigned / done / skipped as practiced / removed. |
 | `plan_skips`, `plan_light_days`, `plan_days` | Skipped days; light days (fewer new questions and no automatic spaced-repetition picks; with the time budget on, a number of minutes instead); records that a day's allocation already ran (idempotency). |
 | `assignments` | Planned tasks. Partial unique indexes: one *open* task per (problem, type); one weekend review per (problem, cohort week). |

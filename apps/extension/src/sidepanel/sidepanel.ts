@@ -6,6 +6,7 @@
  */
 import { addDays, formatClock } from "@lcc/shared/dates";
 import { OUTCOMES, OUTCOME_LABELS, type Outcome } from "@lcc/shared/enums";
+import { displayActiveMs } from "../lib/activity";
 import type { Controller } from "../lib/controller";
 import { send } from "../lib/messages";
 
@@ -198,7 +199,7 @@ function render(url: string) {
     outcome = null;
     ($<HTMLInputElement>("s-hints")).checked = false;
   }
-  renderOutcomes(s.recommendations);
+  renderOutcomes();
   $("s-history").onclick = () => send({ type: "open-dashboard", path: `/problems/${s.problem.slug}` });
   tick();
 }
@@ -231,7 +232,8 @@ function studyPlanCard(sp: NonNullable<PanelState["studyPlan"]>) {
   return card;
 }
 
-function renderOutcomes(recs: Record<string, string> | null) {
+function renderOutcomes() {
+  const { recommendations: recs, timeZone } = state?.session ?? {};
   const box = $("s-outcomes");
   const checked = outcome ? OUTCOMES.indexOf(outcome) : 0;
   box.replaceChildren(
@@ -239,13 +241,19 @@ function renderOutcomes(recs: Record<string, string> | null) {
       h(
         "button",
         // Roving tab stop: Tab reaches the group once; arrow keys move within it (see below).
-        { type: "button", role: "radio", "aria-checked": outcome === o ? "true" : "false", tabindex: i === checked ? "0" : "-1", onclick: () => ((outcome = o), renderOutcomes(recs)) },
+        { type: "button", role: "radio", "aria-checked": outcome === o ? "true" : "false", tabindex: i === checked ? "0" : "-1", onclick: () => ((outcome = o), renderOutcomes()) },
         `${OUTCOME_LABELS[o].label}`,
         h("span", { className: "d" }, OUTCOME_LABELS[o].description),
       ),
     ),
   );
-  const today = new Date().toLocaleDateString("en-CA");
+  const now = new Date();
+  let today: string;
+  try {
+    today = now.toLocaleDateString("en-CA", { timeZone });
+  } catch {
+    today = now.toLocaleDateString("en-CA");
+  }
   const sel = $<HTMLSelectElement>("s-review");
   const prev = sel.value;
   const rec = outcome && recs ? recs[outcome] : null;
@@ -270,9 +278,13 @@ function tick() {
   const s = state?.session;
   if (!s || section.hidden) return;
   const now = Date.now();
-  const live = s.status === "in_progress" && s.activity.lastActive && s.activity.lastTickAt ? Math.min(now - s.activity.lastTickAt, 45_000) : 0;
-  $("s-active").textContent = `≈${formatClock(s.activity.activeMs + live)}`;
+  const activeMs = s.status === "in_progress" ? displayActiveMs(s.activity, now) : s.activity.activeMs;
+  $("s-active").textContent = `≈${formatClock(activeMs)}`;
   $("s-elapsed").textContent = formatClock(now - s.startedAt);
+}
+
+function pendingText(): Partial<Record<TextField, string>> {
+  return Object.fromEntries([...dirty].map((f) => [f, fieldEl(f).value]));
 }
 
 /** Hand the edited fields to the background now (the pause after typing elapsed, or the panel is closing). */
@@ -282,7 +294,7 @@ async function saveNotesNow() {
   const id = renderedSessionId;
   if (!id || !dirty.size) return;
   // Send only the fields edited here, so an untouched field never blanks what the dashboard has.
-  const sent = Object.fromEntries([...dirty].map((k) => [k, fieldEl(k).value])) as Partial<Record<TextField, string>>;
+  const sent = pendingText();
   await send({ type: "notes", sessionId: id, ...sent });
   for (const [k, v] of Object.entries(sent)) if (fieldEl(k as TextField).value === v) dirty.delete(k as TextField);
   $("s-notes-status").textContent = "· saved locally";
@@ -310,16 +322,13 @@ $("s-finish").addEventListener("click", async () => {
   if (!s || !outcome) return;
   const btn = $<HTMLButtonElement>("s-finish");
   btn.disabled = true;
-  if (notesTimer) clearTimeout(notesTimer); // the finish event carries the text fields
-  // Notes go along only if typed here or non-empty: an untouched empty box must not blank notes typed in the dashboard.
-  const notes = dirty.has("notes") || fieldEl("notes").value ? fieldEl("notes").value : undefined;
-  // Complexity goes along only if known (typed now or earlier), never as an accidental blank.
-  const known = (f: "timeComplexity" | "spaceComplexity") => (dirty.has(f) || s[f] !== undefined || fieldEl(f).value ? fieldEl(f).value : undefined);
-  const timeComplexity = known("timeComplexity");
-  const spaceComplexity = known("spaceComplexity");
+  if (notesTimer) clearTimeout(notesTimer);
+  notesTimer = null;
+  // Autosaved edits are already queued ahead of Finish. Only carry text still waiting to be saved.
+  const text = pendingText();
   dirty.clear();
   const review = ($<HTMLSelectElement>("s-review")).value || null;
-  await send({ type: "finish", sessionId: s.id, reflection: { outcome, hintsUsed: ($<HTMLInputElement>("s-hints")).checked || outcome === "hints", notes, timeComplexity, spaceComplexity, nextReviewDate: review } });
+  await send({ type: "finish", sessionId: s.id, reflection: { outcome, hintsUsed: ($<HTMLInputElement>("s-hints")).checked || outcome === "hints", ...text, nextReviewDate: review } });
   outcome = null;
   await refresh();
 });
@@ -340,7 +349,7 @@ $("s-outcomes").addEventListener("keydown", (e) => {
   e.preventDefault();
   const at = outcome ? OUTCOMES.indexOf(outcome) : -1;
   outcome = OUTCOMES[(at + step + OUTCOMES.length) % OUTCOMES.length]!;
-  renderOutcomes(state?.session?.recommendations ?? null);
+  renderOutcomes();
   $("s-outcomes").querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
 });
 
@@ -350,7 +359,7 @@ window.addEventListener("keydown", (e) => {
   const o = OUTCOMES.find((x) => OUTCOME_LABELS[x].key === e.key);
   if (o) {
     outcome = o;
-    renderOutcomes(state?.session?.recommendations ?? null);
+    renderOutcomes();
   }
 });
 

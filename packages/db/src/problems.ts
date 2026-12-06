@@ -1,6 +1,7 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { computeMastery, type MasterySessionInput } from "@lcc/scheduler";
 import {
+  addDays,
   normalizeDifficulty,
   problemUrl,
   toLocalDate,
@@ -95,7 +96,9 @@ export function getProblemStats(db: Db, settings: AppSettings, problemIds?: numb
     })
     .from(sessions)
     .where(filter)
-    .orderBy(sessions.startedAt)
+    // Same order as the review-state replay (by end, then start), so the last outcome and mastery
+    // agree with it when an attempt is logged while another session is open.
+    .orderBy(sql`coalesce(${sessions.endedAt}, ${sessions.startedAt})`, sessions.startedAt)
     .all();
   const rs = db
     .select()
@@ -115,17 +118,7 @@ export function getProblemStats(db: Db, settings: AppSettings, problemIds?: numb
   const ensure = (pid: number) => {
     let s = out.get(pid);
     if (!s) {
-      s = {
-        sessionCount: 0,
-        completedCount: 0,
-        lastPracticedAt: null,
-        lastOutcome: null,
-        firstPracticedAt: null,
-        mastery: "not_started",
-        masteryReason: "No completed sessions yet",
-        nextDueDate: rsMap.get(pid)?.nextDueDate ?? null,
-        lists: [],
-      };
+      s = { ...emptyStats(), nextDueDate: rsMap.get(pid)?.nextDueDate ?? null };
       out.set(pid, s);
     }
     return s;
@@ -197,9 +190,7 @@ export function searchLibrary(db: Db, settings: AppSettings, f: LibraryFilters, 
   if (f.practiced === "yes") rows = rows.filter((r) => r.stats.completedCount > 0);
   if (f.practiced === "no") rows = rows.filter((r) => r.stats.completedCount === 0);
   if (f.due) {
-    const weekEnd = new Date(`${today}T12:00:00Z`);
-    weekEnd.setUTCDate(weekEnd.getUTCDate() + 7);
-    const we = weekEnd.toISOString().slice(0, 10);
+    const we = addDays(today, 7);
     rows = rows.filter((r) => {
       const d = r.stats.nextDueDate;
       if (f.due === "none") return !d;

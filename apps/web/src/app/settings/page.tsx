@@ -101,7 +101,7 @@ export default async function SettingsPage() {
               Database: <code className="font-mono">{defaultDbPath()}</code>
             </div>
             <div>
-              Backups: <code className="font-mono">{backupDir()}</code> (also taken automatically before migrations, imports, restores, and deleting a session or submission)
+              Backups: <code className="font-mono">{backupDir()}</code> (also taken automatically before migrations, imports, restores, review-date rule updates, and deleting a session or submission)
             </div>
             <div className={`mt-1 flex flex-wrap items-center gap-2 ${backupsLarge ? "text-warn" : ""}`}>
               <span>

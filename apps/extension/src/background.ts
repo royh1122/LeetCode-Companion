@@ -18,13 +18,15 @@ const local = chromeKV(chrome.storage.local);
 // Tab bindings only make sense for this browser run; session storage is cleared on restart.
 const ephemeral = chromeKV(chrome.storage.session);
 
+const api = httpApi(async () => {
+  const c = await controller.getConfig();
+  return { serverUrl: c.serverUrl, token: c.token, version: VERSION };
+});
+
 const controller: Controller = new Controller({
   local,
   ephemeral,
-  api: httpApi(async () => {
-    const c = await controller.getConfig();
-    return { serverUrl: c.serverUrl, token: c.token, version: VERSION };
-  }),
+  api,
   notifyTab: (tabId: number, state: TabState) => {
     chrome.tabs.sendMessage(tabId, { type: "tab:state", state }).catch(() => undefined);
   },
@@ -115,11 +117,8 @@ async function handle(msg: BgRequest, sender: chrome.runtime.MessageSender): Pro
       await controller.setConfig({ serverUrl, token: r.token, deviceId: r.deviceId });
       return { ok: true, name: r.name };
     }
-    case "ping": {
-      const cfg = await controller.getConfig();
-      const r = await httpApi(async () => ({ serverUrl: cfg.serverUrl, token: cfg.token, version: VERSION })).ping();
-      return r;
-    }
+    case "ping":
+      return api.ping();
     case "open-dashboard": {
       const cfg = await controller.getConfig();
       await chrome.tabs.create({ url: `${cfg.serverUrl.replace(/\/+$/, "")}${msg.path ?? "/"}` });

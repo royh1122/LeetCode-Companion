@@ -3,9 +3,14 @@ import type { ExtensionContext, ExtensionSessionState, SyncEventResult } from "@
 export type ApiError = { kind: "offline" | "unauthorized" | "server" | "bad_request"; message: string };
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: ApiError };
 
+export type PanelContext = ExtensionContext & {
+  recommendations?: Record<string, string> | null;
+  timeZone?: string;
+};
+
 export interface Api {
   ping(): Promise<ApiResult<{ ok: true; serverTime: number }>>;
-  context(slug: string): Promise<ApiResult<ExtensionContext & { recommendations: Record<string, string> | null }>>;
+  context(slug: string): Promise<ApiResult<PanelContext>>;
   session(id: string): Promise<ApiResult<ExtensionSessionState | null>>;
   sendEvents(events: unknown[]): Promise<ApiResult<{ results: (SyncEventResult & { sessionId?: string })[] }>>;
   importList(list: unknown): Promise<ApiResult<{ slug: string; name: string; count: number }>>;

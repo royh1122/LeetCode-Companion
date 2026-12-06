@@ -108,7 +108,7 @@ Both are kept. On the dashboard they share one **Reviews** card, weekly reviews 
 
 - **Skip today.** No new questions are pulled today (future days: see Busy days ahead). Today's not-yet-started new questions return to the queue at their original position. You can un-skip the same day.
 - **Pause plan.** Nothing is allocated automatically. The review backlog stays visible.
-- **Reschedule.** A new or mandatory task moves to the chosen date (today or later). A new question moved onto a day takes one of that day's slots instead of adding to it. An SRS task instead postpones the problem's next-review date. A postponement is kept until a session that ended after it was set; logging an older attempt leaves it in place.
+- **Reschedule.** A new or mandatory task moves to the chosen date (today or later). A new question moved onto a day takes one of that day's slots instead of adding to it. An SRS task instead postpones the problem's next-review date, to a later day (it is already due today), and not while its session is in progress. A question started early with **Start one now** keeps counting toward the day it was taken from when moved. A postponement is kept until a session that ended after it was set; logging an older attempt leaves it in place.
 - **Reorder queue.** Move items top, up, down or bottom; remove them; or add any problem by URL or slug, at the front or end, or to today as new.
 - **Reshuffle.** A list set to spread topics apart can be given a new random order (Study plan → List order). Like switching the setting, it rearranges all of that list's waiting questions, including ones you moved by hand.
 

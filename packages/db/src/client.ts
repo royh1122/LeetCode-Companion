@@ -84,24 +84,29 @@ export function checkDatabaseFile(file: string): string | null {
   }
 }
 
-/** A new backup file name; a second backup in the same second gets a numbered suffix. */
-function newBackupPath(label: string): string {
+/**
+ * A new backup file name, in the `backups` folder next to the database being backed up (the
+ * default one unless another file is open); a second backup in the same second gets a suffix.
+ */
+function newBackupPath(sqlite: Database.Database, label: string): string {
   const stamp = new Date().toISOString().replace(/[:.]/g, "-").replace("T", "_").slice(0, 19);
-  const dir = backupDir();
+  const own = sqlite.memory || !sqlite.name ? null : path.join(path.dirname(path.resolve(sqlite.name)), "backups");
+  const dir = own ?? backupDir();
+  if (own) fs.mkdirSync(own, { recursive: true });
   let file = path.join(dir, `lcc-${stamp}-${label}.db`);
   for (let n = 2; fs.existsSync(file); n++) file = path.join(dir, `lcc-${stamp}-${label}-${n}.db`);
   return file;
 }
 
 export async function backupDatabase(sqlite: Database.Database, label = "manual"): Promise<string> {
-  const file = newBackupPath(label);
+  const file = newBackupPath(sqlite, label);
   await sqlite.backup(file);
   return file;
 }
 
 /** Synchronous backup (used before migrations). VACUUM INTO produces a consistent copy. */
 export function backupDatabaseSync(sqlite: Database.Database, label: string): string {
-  const file = newBackupPath(label);
+  const file = newBackupPath(sqlite, label);
   sqlite.prepare("VACUUM INTO ?").run(file);
   return file;
 }

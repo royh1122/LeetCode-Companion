@@ -38,6 +38,7 @@ import {
   submissions,
 } from "./schema";
 import { recomputeReviewState } from "./sessions";
+import { markFirstAccepted } from "./submissions";
 
 export const EXPORT_FORMAT = "leetcode-companion-export";
 // 2 (v0.4.0): time budget in plan settings and light days in minutes. Older releases refuse a
@@ -233,6 +234,10 @@ export function importAll(db: Db, input: unknown, now = Date.now()): ImportRepor
         continue;
       }
       const { createdAt: _c, updatedAt: _u, ...rest } = p;
+      // A LeetCode question number already held by another slug here (a renamed problem) would
+      // break the unique index and fail the whole import: keep the problem, drop the number.
+      const qid = rest.platformQuestionId as string | null | undefined;
+      if (qid && tx.select({ id: problems.id }).from(problems).where(and(eq(problems.platform, (rest.platform as string) ?? "leetcode"), eq(problems.platformQuestionId, qid))).get()) rest.platformQuestionId = null;
       tx.insert(problems).values(rest as typeof problems.$inferInsert).run();
       report.problems.inserted++;
     }
@@ -295,11 +300,15 @@ export function importAll(db: Db, input: unknown, now = Date.now()): ImportRepor
           assignmentIdMap.set(id as number, dup.id);
           continue;
         }
+        // A second open task of the same type, or a second weekly review in a cohort week, for a
+        // problem that already has one here is skipped (unique indexes) instead of failing the import.
         const row = tx
           .insert(assignments)
           .values({ ...(rest as typeof assignments.$inferInsert), problemId: pid(problemSlug as string), planId: planId != null ? (planIdMap.get(planId as number) ?? null) : null })
+          .onConflictDoNothing()
           .returning()
           .get();
+        if (!row) continue;
         assignmentIdMap.set(id as number, row.id);
         report.assignments.inserted++;
       }
@@ -345,6 +354,8 @@ export function importAll(db: Db, input: unknown, now = Date.now()): ImportRepor
       tx.insert(submissions)
         .values({ ...(rest as typeof submissions.$inferInsert), problemId: pid(problemSlug as string), sessionId: sessionExists ? (sessionId as string) : null })
         .run();
+      // A session that already existed here learns its first Accepted time from the new submission.
+      if (sessionExists && rest.kind === "submit" && rest.verdict === "Accepted") markFirstAccepted(tx, sessionId as string, rest.submittedAt as number);
       report.submissions.inserted++;
     }
     for (const n of data.notes as Array<Record<string, unknown>>) {

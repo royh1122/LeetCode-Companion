@@ -1,8 +1,8 @@
 import { and, asc, desc, eq, inArray, max, ne, sql } from "drizzle-orm";
 import { spreadOrder, topicFamily } from "@lcc/scheduler";
-import { DEFAULT_PLAN_SETTINGS, listOrderMode, planSettingsSchema, toLocalDate, weekdayOf, type ListOrderMode, type LocalDate, type PlanSettings } from "@lcc/shared";
+import { DEFAULT_PLAN_SETTINGS, isValidTimeZone, listOrderMode, planSettingsSchema, toLocalDate, weekdayOf, type ListOrderMode, type LocalDate, type PlanSettings } from "@lcc/shared";
 import type { Db } from "./client";
-import { bumpRevision, getAppSettings } from "./meta";
+import { bumpRevision, getAppSettings, getMeta, updateAppSettings } from "./meta";
 import { DomainError } from "./sessions";
 import { assignments, planDays, planLightDays, planQueue, planSkips, problems, sessions, studyListProblems, studyLists, studyPlans, type StudyPlan } from "./schema";
 
@@ -52,6 +52,9 @@ export function createPlan(
   const settings = planSettingsSchema.parse({ ...DEFAULT_PLAN_SETTINGS, ...input.settings, listSlugs });
   const startDate = input.startDate ?? toLocalDate(now, timeZone);
   return db.transaction((tx) => {
+    // On a fresh install the app's time zone is still the server's default (UTC in Docker), and
+    // scheduling uses that one: take the zone of the browser that sets up the first plan instead.
+    if (input.timeZone && !getMeta(tx, "settings") && isValidTimeZone(input.timeZone)) updateAppSettings(tx, { timeZone: input.timeZone });
     // Only one plan is active at a time; older ones are archived (their history stays).
     tx.update(studyPlans).set({ status: "archived", updatedAt: now }).where(ne(studyPlans.status, "archived")).run();
     const plan = tx

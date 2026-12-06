@@ -27,7 +27,8 @@ async function main() {
       break;
     }
     case "backup": {
-      const db = openDb();
+      // A backup copies the database as it is: no pending migration runs first.
+      const db = openDb(defaultDbPath(), { migrate: false });
       const file = await backupDatabase(db.$client, "manual");
       console.log(`Backup written: ${file}`);
       db.$client.close();

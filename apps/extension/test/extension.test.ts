@@ -369,7 +369,7 @@ describe("Controller", () => {
     expect(env.sent.filter((e) => e.type === "session.activity")).toHaveLength(before);
   });
 
-  it("an event the server keeps failing on is set aside so the rest of the queue still syncs", async () => {
+  it("holds all queued events for the failing event's session while unlinked submissions still sync", async () => {
     const env = setup();
     await env.ctl.setConfig({ token: "t" });
     await env.ctl.onPage(1, { slug: "two-sum" });
@@ -377,18 +377,24 @@ describe("Controller", () => {
     for (let i = 0; i < 10 && ((await env.local.get<unknown[]>("queue")) ?? []).length; i++) await env.ctl.flush();
     env.state.poison = "session.notes";
     await env.ctl.setNotes(sessionId!, { notes: "the server chokes on this" });
+    await env.ctl.onPage(2, { slug: "3sum" });
+    await env.ctl.onIntercepted(2, interpret("POST", "https://leetcode.com/problems/3sum/submit/", F.SUBMIT_BODY, F.SUBMIT_RESPONSE)!);
     await env.ctl.finish(sessionId!, { outcome: "independent", hintsUsed: false });
     for (let i = 0; i < 20 && ((await env.local.get<unknown[]>("queue")) ?? []).length; i++) await env.ctl.flush();
-    expect(env.sent.some((e) => e.type === "session.finish")).toBe(true);
+    expect(env.sent.map((e) => e.type)).toEqual(["session.start", "submission.captured"]);
     const panel = await env.ctl.panelState(1);
-    expect(panel.failed.map((f) => f.event.type)).toEqual(["session.notes"]);
-    // It keeps its data in the worker (the panel only gets the type and the error) and can be sent again.
-    expect(panel.failed[0]!.event.payload).toEqual({});
-    expect(panel.retryable).toBe(1);
+    expect(panel.failed.map((f) => f.event.type)).toEqual(["session.notes", "session.activity", "session.finish"]);
+    // Held payloads stay in the worker until retry.
+    expect(panel.failed.every((f) => Object.keys(f.event.payload).length === 0)).toBe(true);
+    expect(panel.retryable).toBe(3);
     env.state.poison = null;
-    expect(await env.ctl.retryFailed()).toBe(1);
+    expect(await env.ctl.retryFailed()).toBe(3);
     for (let i = 0; i < 10 && ((await env.local.get<unknown[]>("queue")) ?? []).length; i++) await env.ctl.flush();
-    expect(env.sent.find((e) => e.type === "session.notes")!.payload.notes).toBe("the server chokes on this");
+    expect(env.sent.slice(2)).toMatchObject([
+      { type: "session.notes", payload: { sessionId, notes: "the server chokes on this" } },
+      { type: "session.activity", payload: { sessionId } },
+      { type: "session.finish", payload: { sessionId, reflection: { outcome: "independent", hintsUsed: false } } },
+    ]);
     expect(await env.ctl.panelState(1)).toMatchObject({ failed: [], retryable: 0, queueLength: 0 });
     // Being offline never counts against an event.
     env.state.online = false;
@@ -398,6 +404,37 @@ describe("Controller", () => {
     env.state.online = true;
     for (let i = 0; i < 10 && ((await env.local.get<unknown[]>("queue")) ?? []).length; i++) await env.ctl.flush();
     expect(env.sent.filter((e) => e.type === "session.start").map((e) => e.payload.sessionId)).toContain(second.sessionId);
+  });
+
+  it("keeps a held start's session open and retries its earlier notes and later reflection in order", async () => {
+    const env = setup({ online: false });
+    await env.ctl.setConfig({ token: "t" });
+    await env.ctl.onPage(1, { slug: "two-sum" });
+    const { sessionId } = await env.ctl.startSession(1);
+    await env.ctl.setNotes(sessionId!, { notes: "an offline draft" });
+    env.state.online = true;
+    env.state.poison = "session.start";
+    for (let i = 0; i < 20; i++) await env.ctl.flush();
+    expect(await env.ctl.panelState(1)).toMatchObject({ retryable: 2, queueLength: 0 });
+    expect(env.sent).toEqual([]);
+
+    await env.ctl.reconcile();
+    expect((await env.ctl.panelState(1)).session?.id).toBe(sessionId);
+    await env.ctl.finish(sessionId!, { outcome: "independent", hintsUsed: false, takeaway: "check the bounds" });
+    await env.ctl.flush();
+    expect(await env.ctl.panelState(1)).toMatchObject({ retryable: 4, queueLength: 0 });
+    expect(env.sent).toEqual([]);
+
+    env.state.poison = null;
+    expect(await env.ctl.retryFailed()).toBe(4);
+    for (let i = 0; i < 10 && ((await env.local.get<unknown[]>("queue")) ?? []).length; i++) await env.ctl.flush();
+    expect(env.sent).toMatchObject([
+      { type: "session.start", payload: { sessionId } },
+      { type: "session.notes", payload: { sessionId, notes: "an offline draft" } },
+      { type: "session.activity", payload: { sessionId } },
+      { type: "session.finish", payload: { sessionId, reflection: { takeaway: "check the bounds" } } },
+    ]);
+    expect(await env.ctl.panelState(1)).toMatchObject({ failed: [], retryable: 0, queueLength: 0 });
   });
 
   it("a dashboard that keeps answering with errors never costs an event", async () => {
