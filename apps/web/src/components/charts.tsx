@@ -1,6 +1,6 @@
 "use client";
 
-import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 /**
  * Chart conventions (see dataviz guidance): one y-axis, thin 2px lines, ≥8px
@@ -60,7 +60,7 @@ export function LineSeries({ title, data, x, series, height, yDomain, yTicks, yF
   );
 }
 
-export function BarSeries({ title, data, x, series, height, stacked, note, colorBy }: {
+export function BarSeries({ title, data, x, series, height, stacked, note }: {
   title: string;
   data: Row[];
   x: string;
@@ -69,7 +69,6 @@ export function BarSeries({ title, data, x, series, height, stacked, note, color
   stacked?: boolean;
   note?: string;
   /** Per-bar color for single-series charts (e.g. outcome). */
-  colorBy?: (row: Row) => string;
 }) {
   return (
     <ChartFrame title={title} height={height} note={note}>
@@ -91,12 +90,7 @@ export function BarSeries({ title, data, x, series, height, stacked, note, color
             strokeWidth={stacked ? 1 : 0}
             maxBarSize={36}
             isAnimationActive={false}
-          >
-            {colorBy
-              ? // biome-ignore lint/suspicious/noArrayIndexKey: one cell per data point, in data order (Recharts matches them by position)
-                data.map((row, j) => <Cell key={j} fill={colorBy(row)} />)
-              : null}
-          </Bar>
+          />
         ))}
       </BarChart>
     </ChartFrame>

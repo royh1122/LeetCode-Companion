@@ -47,7 +47,10 @@ export function parseListObject(raw: unknown, name?: string): ListInput {
   const parsed = listSchema.safeParse(r?.data?.studyPlanV2Detail ?? raw);
   if (!parsed.success) throw new Error("That JSON is not a study list. Expected { name, planSubGroups: [{ name, questions: [{ titleSlug }] }] }.");
   const given = name?.trim();
-  const list = { ...parsed.data, name: given || parsed.data.name, slug: slugify(given || parsed.data.slug || parsed.data.name) };
+  return checkList({ ...parsed.data, name: given || parsed.data.name, slug: slugify(given || parsed.data.slug || parsed.data.name) });
+}
+
+function checkList(list: ListInput): ListInput {
   if (!list.slug) throw new Error("The list name needs at least one letter or number.");
   if (!list.planSubGroups.some((g) => g.questions.length)) throw new Error("No questions found.");
   return list;
@@ -64,7 +67,6 @@ const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").repla
 export function parseListText(text: string, name?: string): ListInput {
   const t = text.trim();
   const given = name?.trim();
-  let list: ListInput;
   if (t.startsWith("{")) {
     let raw: unknown;
     try {
@@ -84,11 +86,8 @@ export function parseListText(text: string, name?: string): ListInput {
       if (!slug) throw new Error(`Line ${i + 1} is not a LeetCode problem link or slug: "${l.slice(0, 80)}"`);
       groups[groups.length - 1]!.questions.push({ titleSlug: slug });
     });
-    list = { slug: slugify(given), name: given, planSubGroups: groups };
+    return checkList({ slug: slugify(given), name: given, planSubGroups: groups });
   }
-  if (!list.slug) throw new Error("The list name needs at least one letter or number.");
-  if (!list.planSubGroups.some((g) => g.questions.length)) throw new Error("No questions found.");
-  return list;
 }
 
 /** Strip HTML from the plan description. */

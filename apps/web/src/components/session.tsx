@@ -432,13 +432,12 @@ export interface SubmissionView {
 }
 
 /** `timeZone`: the app's configured zone; without it the server and the browser could format times differently. */
-export function SubmissionList({ subs, showRuns = true, timeZone }: { subs: SubmissionView[]; showRuns?: boolean; timeZone: string }) {
+export function SubmissionList({ subs, timeZone }: { subs: SubmissionView[]; timeZone: string }) {
   const [openId, setOpenId] = useState<number | null>(null);
-  const list = showRuns ? subs : subs.filter((s) => s.kind === "submit");
-  if (!list.length) return <p className="text-xs text-muted">No submissions recorded.</p>;
+  if (!subs.length) return <p className="text-xs text-muted">No submissions recorded.</p>;
   return (
     <ul className="divide-y divide-border rounded-md border border-border">
-      {list.map((s, i) => (
+      {subs.map((s, i) => (
         <li key={s.id}>
           <button type="button" className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-left text-xs hover:bg-surface-2" onClick={() => setOpenId(openId === s.id ? null : s.id)} aria-expanded={openId === s.id}>
             <span className="tabular w-5 text-subtle">{i + 1}</span>
@@ -540,11 +539,3 @@ export function LinkSubmission({ submissionId, options }: { submissionId: number
   );
 }
 
-export function UnlinkButton({ submissionId }: { submissionId: number }) {
-  const [pending, start] = useTransition();
-  return (
-    <Button size="icon-sm" variant="ghost" aria-label="Unlink submission from this session" disabled={pending} onClick={() => start(async () => void (await linkSubmissionAction(submissionId, null)))}>
-      <Trash2 />
-    </Button>
-  );
-}

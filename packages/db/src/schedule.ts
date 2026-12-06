@@ -23,6 +23,7 @@ import {
   diffDays,
   startOfWeek,
   toLocalDate,
+  mondayIndex,
   weekdayOf,
   type AssignmentType,
   type LocalDate,
@@ -730,7 +731,7 @@ export function getWeekNewStatus(db: Db, plan: ParsedPlan, today: LocalDate) {
   const target = weeklyNewTarget(plan.settings, today, plan.startDate);
   const counts = weekNewCounts(db, plan.id, today);
   const behind = Math.max(0, cumulativeNewShare(plan.settings, today, dayAdjustments(db, plan)) - counts.throughToday);
-  const daysLeft = 6 - ((weekdayOf(today) + 6) % 7);
+  const daysLeft = 6 - mondayIndex(today);
   const lightens = projectDays(db, plan, today, daysLeft).find((d) => d.newProblemIds.length > 0)?.date ?? null;
   return { target, assigned: counts.week, remaining: Math.max(0, target - counts.week), behind, lightens };
 }

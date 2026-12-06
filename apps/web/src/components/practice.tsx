@@ -3,7 +3,7 @@
 import { CalendarClock, Loader2, MoreHorizontal, Play, SkipForward } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { addDays, formatLocalDate } from "@lcc/shared";
+import { addDays, formatLocalDate, startOfWeek } from "@lcc/shared";
 import { rescheduleAction, skipAssignmentAction, startPractice } from "@/lib/actions";
 import { cn } from "@/lib/utils";
 import { Button, Input } from "./ui";
@@ -21,7 +21,6 @@ export function PracticeButton({
   resume = false,
   size = "sm",
   variant,
-  openLeetCode = true,
 }: {
   problemId: number;
   assignmentId?: number | null;
@@ -29,7 +28,6 @@ export function PracticeButton({
   resume?: boolean;
   size?: "sm" | "md";
   variant?: "primary" | "secondary";
-  openLeetCode?: boolean;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -45,10 +43,8 @@ export function PracticeButton({
             setError(null);
             const r = await startPractice({ problemId, assignmentId });
             if (!r.ok) return setError(r.error);
-            if (openLeetCode) {
-              // Within the click's user-activation window; reuses one LeetCode tab.
-              window.open(r.data.url, "lcc-leetcode");
-            }
+            // Within the click's user-activation window; reuses one LeetCode tab.
+            window.open(r.data.url, "lcc-leetcode");
             router.push(`/sessions/${r.data.sessionId}`);
           })
         }
@@ -102,11 +98,7 @@ export function AssignmentMenu({ assignmentId, today, canSkip }: { assignmentId:
       setOpen(false);
       offerUndo(r.data.undo, `Moved to ${formatLocalDate(to)}.`);
     });
-  const nextMonday = (() => {
-    let d = addDays(today, 1);
-    while (new Date(`${d}T12:00:00Z`).getUTCDay() !== 1) d = addDays(d, 1);
-    return d;
-  })();
+  const nextMonday = addDays(startOfWeek(today), 7);
   return (
     <div className="relative" ref={ref}>
       <Button ref={toggleRef} size="icon-sm" variant="ghost" aria-label="Reschedule or skip" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen((o) => !o)}>

@@ -11,7 +11,6 @@ import {
   planSettingsPatchSchema,
   problemUrl,
   reflectionSchema,
-  toLocalDate,
 } from "@lcc/shared";
 import { deepMerge } from "./diff";
 import { db, log } from "./server";
@@ -59,6 +58,15 @@ export async function abandonSession(id: string) {
 }
 
 const notesBase = z.record(z.string(), z.string()).optional();
+/** A session's text fields, as autosave and the edit form accept them. */
+const sessionText = {
+  notes: z.string().max(20000),
+  struggles: z.string().max(5000),
+  takeaway: z.string().max(5000),
+  mistakes: z.string().max(5000),
+  timeComplexity: z.string().max(200),
+  spaceComplexity: z.string().max(200),
+};
 
 /**
  * Autosave for a session's text fields. `base` is the text the editor last saw stored; when the
@@ -71,17 +79,7 @@ export async function saveSessionNotes(
   base?: Record<string, string>,
 ) {
   try {
-    const p = z
-      .object({
-        notes: z.string().max(20000),
-        struggles: z.string().max(5000),
-        takeaway: z.string().max(5000),
-        mistakes: z.string().max(5000),
-        timeComplexity: z.string().max(200),
-        spaceComplexity: z.string().max(200),
-      })
-      .partial()
-      .parse(patch);
+    const p = z.object(sessionText).partial().parse(patch);
     const conflicts = core.updateSessionNotes(db(), id, p, notesBase.parse(base));
     if (conflicts) return { ok: false as const, error: "Changed somewhere else", conflicts: conflicts as Record<string, string> };
     return { ok: true as const, savedAt: Date.now() };
@@ -120,12 +118,7 @@ export async function editSession(
   return wrap(() => {
     const p = z
       .object({
-        notes: z.string().max(20000),
-        mistakes: z.string().max(5000),
-        takeaway: z.string().max(5000),
-        struggles: z.string().max(5000),
-        timeComplexity: z.string().max(200),
-        spaceComplexity: z.string().max(200),
+        ...sessionText,
         durationMin: z.number().min(0).max(1440).nullable(),
         outcome: z.enum(OUTCOMES),
         hintsUsed: z.boolean(),
@@ -143,7 +136,7 @@ async function withBackup<T>(label: string, fn: () => T): Promise<ActionResult<T
   try {
     await core.backupDatabase(db().$client, label);
   } catch (e) {
-    return { ok: false, error: `Backup failed, nothing was deleted: ${e instanceof Error ? e.message : String(e)}` };
+    return { ok: false, error: `Backup failed, nothing was changed: ${e instanceof Error ? e.message : String(e)}` };
   }
   return wrap(fn);
 }
@@ -151,7 +144,7 @@ async function withBackup<T>(label: string, fn: () => T): Promise<ActionResult<T
 export async function deleteSessionAction(id: string) {
   const sid = z.string().min(1).max(100).parse(id);
   return withBackup("pre-delete-session", () => {
-    const r = core.deleteSession(db(), sid, toLocalDate(Date.now(), core.getAppSettings(db()).timeZone));
+    const r = core.deleteSession(db(), sid);
     const p = core.getProblemById(db(), r.problemId);
     return { ...r, slug: p?.slug ?? null };
   });
@@ -391,13 +384,5 @@ export async function pruneBackupsAction(keep: number) {
   });
 }
 export async function importJsonAction(text: string) {
-  try {
-    const d = db();
-    await core.backupDatabase(d.$client, "pre-import");
-    const report = core.importAll(d, JSON.parse(text));
-    revalidatePath("/", "layout");
-    return { ok: true as const, data: report };
-  } catch (e) {
-    return { ok: false as const, error: e instanceof Error ? e.message : String(e) };
-  }
+  return withBackup("pre-import", () => core.importAll(db(), JSON.parse(text)));
 }

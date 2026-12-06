@@ -196,12 +196,6 @@ export function weekendReviewTarget(settings: PlanSettings, today: LocalDate): n
   return total;
 }
 
-/** Whether a mandatory review day for the current week is still ahead of (or is) `today`. */
-export function hasUpcomingReviewDay(settings: PlanSettings, today: LocalDate): boolean {
-  const idx = mondayIndex(today);
-  return settings.reviewDays.some((r) => (r.weekday + 6) % 7 >= idx);
-}
-
 /**
  * Cohort problems that a weekend review will still cover: no weekend review yet this week, and
  * a review day of this week that is after the day they were finished and not before today.

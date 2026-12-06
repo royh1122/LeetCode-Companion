@@ -98,14 +98,6 @@ export function normalizeDifficulty(d: unknown): Difficulty {
   return "Unknown";
 }
 
-/** Parse "3 ms" → 3, "17.2 MB" → 17.2. */
-export function parseLeadingNumber(s: unknown): number | null {
-  if (typeof s === "number" && Number.isFinite(s)) return s;
-  if (typeof s !== "string") return null;
-  const m = /-?\d+(\.\d+)?/.exec(s);
-  return m ? Number(m[0]) : null;
-}
-
 const MAX_DETAIL = 2000;
 function clip(v: unknown): string | null {
   if (v == null) return null;

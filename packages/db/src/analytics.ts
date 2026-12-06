@@ -1,18 +1,12 @@
 import { asc } from "drizzle-orm";
-import { weeklyNewTarget } from "@lcc/scheduler";
-import { addDays, effectiveDuration, isIndependentOutcome, isSuccessOutcome, startOfWeek, toLocalDate, weekdayOf, type LocalDate } from "@lcc/shared";
+import { median, weeklyNewTarget } from "@lcc/scheduler";
+import { addDays, diffDays, effectiveDuration, isIndependentOutcome, isSuccessOutcome, startOfWeek, toLocalDate, weekdayOf, type LocalDate } from "@lcc/shared";
 import type { Db } from "./client";
 import { getAppSettings } from "./meta";
 import { getActivePlan } from "./plans";
 import { getProblemStats } from "./problems";
 import { assignments, dailySnapshots, problems, reviewState, sessions, submissions } from "./schema";
 
-function median(xs: number[]): number | null {
-  if (!xs.length) return null;
-  const s = [...xs].sort((a, b) => a - b);
-  const m = Math.floor(s.length / 2);
-  return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
-}
 function mean(xs: number[]): number | null {
   return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
 }
@@ -201,6 +195,6 @@ export function problemPerformanceSeries(sessionsForProblem: ReturnType<typeof i
       submissions: s.submitCount,
       outcome: s.outcome,
       confidence: s.outcome ? { easy: 5, independent: 4, struggled: 3, hints: 2, failed: 1 }[s.outcome] : null,
-      interval: s.nextReviewDate && s.endedDate ? Math.round((Date.parse(s.nextReviewDate) - Date.parse(s.endedDate)) / 86_400_000) : null,
+      interval: s.nextReviewDate && s.endedDate ? diffDays(s.endedDate, s.nextReviewDate) : null,
     }));
 }

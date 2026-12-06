@@ -124,6 +124,6 @@ function pick(a: number, b: number, n: number): number {
 
 /** Explicit override of the next review date (user picked a date). */
 export function overrideNextReview(state: ReviewStateCore, nextDue: LocalDate, today: LocalDate): ReviewStateCore {
-  const d = Math.max(1, Math.round((Date.parse(`${nextDue}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000));
+  const d = Math.max(1, diffDays(today, nextDue));
   return { ...state, nextDueDate: nextDue, intervalDays: d };
 }
