@@ -46,12 +46,12 @@ async function main() {
     console.log("✓ weekday: 3 new questions today");
   }
 
-  await page.goto(`${BASE}/plan`);
+  await page.goto(`${BASE}/settings`);
   await page.waitForLoadState("networkidle");
   await expect(page.getByLabel("New questions on Mon")).toHaveValue("3");
   await expect(page.getByLabel("New questions on Sat")).toHaveValue("0");
   for (const sel of await page.getByLabel(/^Question order for /).all()) await expect(sel).toHaveValue("spread");
-  console.log("✓ Study plan shows the setup's numbers (3 on weekdays, 0 at weekends, topics spread)");
+  console.log("✓ Settings shows the plan setup's numbers (3 on weekdays, 0 at weekends, topics spread)");
 
   if (errors.length) throw new Error(`page errors: ${errors.join(" | ")}`);
   console.log("ONBOARDING FLOW OK");

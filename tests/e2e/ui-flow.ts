@@ -79,8 +79,8 @@ async function main() {
   await shot(page, "03-problem");
 
   // 6. Other pages render
-  // /plan comes last: step 7 continues on it.
-  for (const p of ["/reviews", "/library?q=two", "/history", "/analytics", "/settings", "/plan"]) {
+  // /settings comes last: step 7 continues on it.
+  for (const p of ["/reviews", "/plan", "/library?q=two", "/history", "/analytics", "/settings"]) {
     const r = await page.goto(BASE + p);
     if (!r?.ok()) throw new Error(`${p} → ${r?.status()}`);
     // networkidle also covers step 7: a click before the page is interactive (dev server) is lost.
@@ -89,15 +89,19 @@ async function main() {
     if (p === "/history") await expect(page.getByRole("link", { name: firstTitle! }).first()).toBeVisible();
   }
 
-  // 7. Changing schedule settings (on /plan); retry the save if the first click was lost.
+  // 7. Changing the plan's settings (on /settings); retry the save if the first click was lost.
   await expect(async () => {
     await page.getByLabel("New questions on Mon").fill("4");
     await page.getByRole("button", { name: "Save plan settings" }).click();
     await expect(page.getByText("Saved", { exact: true })).toBeVisible({ timeout: 3000 });
   }).toPass({ timeout: 20000 });
 
-  // 7b. Spreading a list's topics reorders the upcoming questions; Reshuffle reorders them again
-  const upcoming = async () => (await page.locator("a[href^='/problems/']").allTextContents()).join("|");
+  // 7b. Mixing a list's topics reorders the upcoming questions (as the Study plan page lists them); Reshuffle reorders them again
+  const planPage = await ctx.newPage();
+  const upcoming = async () => {
+    await planPage.goto(`${BASE}/plan`);
+    return (await planPage.locator("a[href^='/problems/']").allTextContents()).join("|");
+  };
   const before = await upcoming();
   await page.getByLabel("Question order for Sample list B").selectOption("spread");
   await page.getByRole("button", { name: "Save plan settings" }).click();
@@ -108,6 +112,7 @@ async function main() {
   await reshuffle.click();
   await expect(page.getByText("Reshuffled")).toBeVisible({ timeout: 10000 });
   await expect.poll(upcoming, { timeout: 10000 }).not.toBe(spread);
+  await planPage.close();
 
   // 8. Mobile + dark render
   await page.setViewportSize({ width: 390, height: 844 });

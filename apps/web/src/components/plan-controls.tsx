@@ -374,31 +374,19 @@ export function PlanSettingsForm({
         ) : null}
       </fieldset>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-1.5">
-          <Label htmlFor="srscap">Spaced reviews per day</Label>
-          <Input id="srscap" type="number" min={0} max={100} disabled={!!s.timeBudget} value={s.srsDailyCap} onChange={(e) => setS({ ...s, srsDailyCap: Number(e.target.value) })} />
-          {s.timeBudget ? <p className="text-xs text-subtle">Not used while the time budget is on: reviews fill the minutes instead.</p> : null}
+      {/* Planning by minutes, reviews fill the minutes instead of a daily number. */}
+      {!s.timeBudget ? (
+        <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="srscap">Spaced reviews per day</Label>
+              <Input id="srscap" type="number" min={0} max={100} value={s.srsDailyCap} onChange={(e) => setS({ ...s, srsDailyCap: Number(e.target.value) })} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="srscap2">…on weekly review days</Label>
+              <Input id="srscap2" type="number" min={0} max={100} value={s.srsReviewDayCap} onChange={(e) => setS({ ...s, srsReviewDayCap: Number(e.target.value) })} />
+            </div>
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="srscap2">…on weekly review days</Label>
-          <Input id="srscap2" type="number" min={0} max={100} disabled={!!s.timeBudget} value={s.srsReviewDayCap} onChange={(e) => setS({ ...s, srsReviewDayCap: Number(e.target.value) })} />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="overlap">Questions you already practiced</Label>
-          <Select id="overlap" value={s.overlapPolicy} onChange={(e) => setS({ ...s, overlapPolicy: e.target.value as PlanSettings["overlapPolicy"] })}>
-            <option value="skip_practiced">Skip them (recommended)</option>
-            <option value="include_all">Practice them again as new</option>
-          </Select>
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="carry">Unfinished new questions</Label>
-          <Select id="carry" value={s.carryOverReducesNew ? "reduce" : "add"} onChange={(e) => setS({ ...s, carryOverReducesNew: e.target.value === "reduce" })}>
-            <option value="reduce">Count toward today&apos;s new questions (recommended)</option>
-            <option value="add">Add on top of today&apos;s new questions</option>
-          </Select>
-        </div>
-      </div>
+      ) : null}
 
       <fieldset className="space-y-1.5">
         <legend className="text-xs font-medium text-muted">List order</legend>
@@ -452,6 +440,26 @@ export function PlanSettingsForm({
           New questions come from the lists in this order; a question in several lists comes once. <strong className="font-medium">Mix topics</strong> shuffles a list&apos;s upcoming questions so the order doesn&apos;t give the technique away; <strong className="font-medium">Original order</strong> keeps one topic at a time.
         </p>
       </fieldset>
+
+      <details>
+        <summary className="cursor-pointer text-xs font-medium text-muted">More plan options</summary>
+        <div className="mt-3 grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="overlap">Questions you already practiced</Label>
+              <Select id="overlap" value={s.overlapPolicy} onChange={(e) => setS({ ...s, overlapPolicy: e.target.value as PlanSettings["overlapPolicy"] })}>
+                <option value="skip_practiced">Skip them (recommended)</option>
+                <option value="include_all">Practice them again as new</option>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="carry">Unfinished new questions</Label>
+              <Select id="carry" value={s.carryOverReducesNew ? "reduce" : "add"} onChange={(e) => setS({ ...s, carryOverReducesNew: e.target.value === "reduce" })}>
+                <option value="reduce">Count toward today&apos;s new questions (recommended)</option>
+                <option value="add">Add on top of today&apos;s new questions</option>
+              </Select>
+            </div>
+        </div>
+      </details>
 
       <div className="flex items-center gap-3">
         <Button type="submit" variant="primary" disabled={pending}>

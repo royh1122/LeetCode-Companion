@@ -3,8 +3,8 @@ import { getActivePlan, getAppSettings, getQueue, getUpcoming, listSkipDates, li
 import { formatLocalDate } from "@lcc/shared";
 import { DifficultyBadge } from "@/components/badges";
 import { SetupPlanForm } from "@/components/setup-plan-form";
-import { AddProblemForm, DayModeControls, PauseButton, PlanSettingsForm, QueueControls, SkipTodayButton } from "@/components/plan-controls";
-import { Badge, Card, CardHeader, PageHeader } from "@/components/ui";
+import { AddProblemForm, DayModeControls, PauseButton, QueueControls, SkipTodayButton } from "@/components/plan-controls";
+import { Badge, buttonVariants, Card, CardHeader, PageHeader } from "@/components/ui";
 import { db } from "@/lib/server";
 
 export const dynamic = "force-dynamic";
@@ -64,18 +64,14 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
           <>
             {plan.status === "active" ? <SkipTodayButton planId={plan.id} today={today} skipped={skips.some((s) => s.date === today)} /> : null}
             <PauseButton planId={plan.id} paused={plan.status === "paused"} />
+            <Link href="/settings#plan" className={buttonVariants({ size: "sm" })}>
+              Edit schedule
+            </Link>
           </>
         }
       />
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-        <Card>
-          <CardHeader title="Plan settings" description="Defaults are a starting point — change anything." />
-          <div className="p-4">
-            <PlanSettingsForm planId={plan.id} name={plan.name} startDate={plan.startDate} settings={plan.settings} lists={lists.map((l) => ({ slug: l.slug, name: l.name }))} />
-          </div>
-        </Card>
-
+      <div className="grid items-start gap-6 xl:grid-cols-[400px_1fr]">
         <Card>
           <CardHeader
             title="Next 14 days"
@@ -126,48 +122,48 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
             ))}
           </ul>
         </Card>
-      </div>
 
-      <Card>
-        <CardHeader
-          title="Question queue"
-          description={`${counts.pending} up next · ${counts.assigned} assigned · ${counts.done} done · ${counts.skipped_practiced} skipped as already practiced`}
-          actions={
-            <div className="flex rounded-md border border-border p-0.5 text-xs">
-              {[
-                ["pending", "Up next"],
-                ["skipped", "Skipped"],
-                ["all", "All"],
-              ].map(([k, l]) => (
-                <Link key={k} href={`/plan?show=${k}`} className={`rounded px-2 py-1 ${show === k ? "bg-surface-2 text-fg" : "text-muted"}`}>
-                  {l}
+        <Card>
+          <CardHeader
+            title="Question queue"
+            description={`${counts.pending} up next · ${counts.assigned} assigned · ${counts.done} done · ${counts.skipped_practiced} skipped as already practiced`}
+            actions={
+              <div className="flex rounded-md border border-border p-0.5 text-xs">
+                {[
+                  ["pending", "Up next"],
+                  ["skipped", "Skipped"],
+                  ["all", "All"],
+                ].map(([k, l]) => (
+                  <Link key={k} href={`/plan?show=${k}`} className={`rounded px-2 py-1 ${show === k ? "bg-surface-2 text-fg" : "text-muted"}`}>
+                    {l}
+                  </Link>
+                ))}
+              </div>
+            }
+          />
+          <div className="border-b border-border p-4">
+            <AddProblemForm planId={plan.id} today={today} />
+          </div>
+          <ul className="max-h-[640px] divide-y divide-border overflow-y-auto">
+            {shown.map((q) => (
+              <li key={q.id} className="flex flex-wrap items-center gap-3 px-4 py-2">
+                <span className="tabular w-8 text-right text-xs text-subtle">{q.status === "pending" ? pendingIdx.get(q.problemId) : ""}</span>
+                <span className="tabular w-12 font-mono text-xs text-subtle">{q.frontendId ? `#${q.frontendId}` : ""}</span>
+                <Link href={`/problems/${q.slug}`} className="min-w-0 flex-1 truncate hover:underline">
+                  {q.title}
                 </Link>
-              ))}
-            </div>
-          }
-        />
-        <div className="border-b border-border p-4">
-          <AddProblemForm planId={plan.id} today={today} />
-        </div>
-        <ul className="max-h-[640px] divide-y divide-border overflow-y-auto">
-          {shown.map((q) => (
-            <li key={q.id} className="flex flex-wrap items-center gap-3 px-4 py-2">
-              <span className="tabular w-8 text-right text-xs text-subtle">{q.status === "pending" ? pendingIdx.get(q.problemId) : ""}</span>
-              <span className="tabular w-12 font-mono text-xs text-subtle">{q.frontendId ? `#${q.frontendId}` : ""}</span>
-              <Link href={`/problems/${q.slug}`} className="min-w-0 flex-1 truncate hover:underline">
-                {q.title}
-              </Link>
-              <DifficultyBadge d={q.difficulty} className="w-14" />
-              {showPatterns ? <span className="hidden w-40 truncate text-xs text-muted md:inline">{q.patterns[0]}</span> : null}
-              <span className="hidden w-32 text-xs text-subtle sm:inline">{q.listName ?? (q.addedManually ? "Added" : "")}</span>
-              {q.status !== "pending" ? <Badge tone={q.status === "done" ? "good" : "outline"}>{STATUS_LABEL[q.status]}</Badge> : null}
-              {q.addedManually && q.status === "pending" && practiced.has(q.problemId) ? <Badge tone="info">As new</Badge> : null}
-              <QueueControls planId={plan.id} problemId={q.problemId} status={q.status} />
-            </li>
-          ))}
-          {!shown.length ? <li className="px-4 py-6 text-center text-xs text-muted">Nothing here.</li> : null}
-        </ul>
-      </Card>
+                <DifficultyBadge d={q.difficulty} className="w-14" />
+                {showPatterns ? <span className="hidden w-40 truncate text-xs text-muted md:inline">{q.patterns[0]}</span> : null}
+                <span className="hidden w-32 text-xs text-subtle sm:inline">{q.listName ?? (q.addedManually ? "Added" : "")}</span>
+                {q.status !== "pending" ? <Badge tone={q.status === "done" ? "good" : "outline"}>{STATUS_LABEL[q.status]}</Badge> : null}
+                {q.addedManually && q.status === "pending" && practiced.has(q.problemId) ? <Badge tone="info">As new</Badge> : null}
+                <QueueControls planId={plan.id} problemId={q.problemId} status={q.status} />
+              </li>
+            ))}
+            {!shown.length ? <li className="px-4 py-6 text-center text-xs text-muted">Nothing here.</li> : null}
+          </ul>
+        </Card>
+      </div>
     </div>
   );
 }

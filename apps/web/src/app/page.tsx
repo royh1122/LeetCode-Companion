@@ -182,7 +182,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
     : ns.reason === "paused"
       ? "Resume your plan on Study plan to get new questions again."
       : ns.reason === "queue_empty"
-        ? "Import another list in the Question library, then add it to your plan under Study plan → List order."
+        ? "Import another list in the Question library, then add it to your plan under Settings → Study plan → List order."
         : null;
   const queueEmptyLinks =
     ns.reason === "queue_empty" ? (
@@ -190,8 +190,8 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         <Link href="/library" className={buttonVariants({ variant: "secondary", size: "sm" })}>
           Import a list
         </Link>
-        <Link href="/plan" className={buttonVariants({ variant: "secondary", size: "sm" })}>
-          Add it on Study plan
+        <Link href="/settings#plan" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+          Add it in Settings
         </Link>
       </>
     ) : null;
@@ -329,7 +329,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       {v.notStartedYet ? (
         <Card>
           <EmptyState icon={<CalendarOff />} title={`Your plan starts ${formatLocalDate(v.plan.startDate)}`}>
-            Questions will appear here from the start date. You can change it in Study plan.
+            Questions will appear here from the start date. You can change it in Settings.
           </EmptyState>
         </Card>
       ) : null}
@@ -358,7 +358,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
               {startOne}
               {countDoMore || v.time ? doMore : null}
               {ns.reason === "not_study_day" ? (
-                <Link href="/plan" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+                <Link href="/settings#plan" className={buttonVariants({ variant: "secondary", size: "sm" })}>
                   Change study days
                 </Link>
               ) : null}

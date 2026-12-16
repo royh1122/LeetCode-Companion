@@ -29,7 +29,7 @@ function Choice({ type, name, checked, onChange, title, hint }: { type: "radio" 
 
 /**
  * Guided plan setup: time, study days, weekly review and question order, in plain words.
- * The choices only fill in ordinary plan settings; Study plan shows the numbers afterwards.
+ * The choices only fill in ordinary plan settings; Settings shows the numbers afterwards.
  */
 export function SetupPlanForm({ today, lists }: { today: string; lists: { slug: string; name: string; count: number }[] }) {
   const router = useRouter();
@@ -141,7 +141,7 @@ export function SetupPlanForm({ today, lists }: { today: string; lists: { slug: 
       <p className="rounded-md bg-surface-2 px-3 py-2 text-sm" aria-live="polite">
         {ready ? describeSetup(choice, today) : "Pick at least one study day to see your plan."}
       </p>
-      <p className="text-xs text-subtle">You can change any of this later under Study plan.</p>
+      <p className="text-xs text-subtle">You can change any of this later in Settings.</p>
       {error ? <p className="text-xs text-bad">{error}</p> : null}
       <Button type="submit" variant="primary" disabled={pending || !ready}>
         Start my plan

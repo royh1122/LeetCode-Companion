@@ -150,9 +150,9 @@ The first screen asks you to import a question list. There are three ways:
      Questions imported this way start with a title made from the slug and no difficulty. The extension fills in the real title and number when you start a session on the problem or it captures a submission. Difficulty stays blank unless a list provides it (study-plan JSON and LeetCode study plans do).
    - **Study-plan JSON** in the shape `{ "name", "planSubGroups": [{ "name", "questions": [{ "titleSlug", "title", "difficulty", … }] }] }`, either bare or wrapped as `{ "data": { "studyPlanV2Detail": … } }`. Only `titleSlug` is required per question.
 
-Import more lists any time from **Question library → Import a question list**, then add them to your plan under **Study plan → List order**. Importing under the name of an existing list replaces that list's questions; if your plan already uses the list, new questions join the end of the queue. Importing a list only fills in problem details that are missing, and never touches your history.
+Import more lists any time from **Question library → Import a question list**, then add them to your plan under **Settings → Study plan → List order**. Importing under the name of an existing list replaces that list's questions; if your plan already uses the list, new questions join the end of the queue. Importing a list only fills in problem details that are missing, and never touches your history.
 
-Each list in the plan can keep its **original order** (usually grouped by topic, good for learning one topic at a time) or **mix topics**: a random order in which the next question is on a different topic from the last whenever possible, so the order doesn't hint at the technique. Set it per list under **Study plan → List order**; a mixed list also gets a **Reshuffle** button. The topics come from the list's section headings (lines starting with `#` in a pasted list).
+Each list in the plan can keep its **original order** (usually grouped by topic, good for learning one topic at a time) or **mix topics**: a random order in which the next question is on a different topic from the last whenever possible, so the order doesn't hint at the technique. Set it per list under **Settings → Study plan → List order**; a mixed list also gets a **Reshuffle** button. The topics come from the list's section headings (lines starting with `#` in a pasted list).
 
 ### Set up your plan
 
@@ -163,7 +163,7 @@ After the first list, the dashboard asks four plain questions on one page:
 3. **Review the week's questions together at the weekend?** Yes adds a weekly review on the weekend days you don't study (Sunday if you study both); No means each question just comes back when it's due.
 4. **Question order:** one topic at a time (the list's own order) or mixed topics (spread apart).
 
-A summary line shows what that adds up to. Everything can be changed later under **Study plan**, including what the setup doesn't ask: how many spaced reviews a day at most (5, or 3 on weekly review days), how lists that share questions are handled, and light or skipped days ahead.
+A summary line shows what that adds up to. Everything can be changed later under **Settings → Study plan**, including what the setup doesn't ask: how many spaced reviews a day at most (5, or 3 on weekly review days), how lists that share questions are handled, and light or skipped days ahead.
 
 Today then shows a short **Getting started** checklist (list, plan, first question, extension), and on a day without new questions it says why and when the next ones come. **Start one now** gets you going early: it counts toward this week while the weekly target has room, otherwise toward the next study day, which then has one fewer.
 

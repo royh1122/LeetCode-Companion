@@ -83,7 +83,7 @@ export function GeneralSettingsForm({ settings, timeZones }: { settings: AppSett
         });
       }}
     >
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1">
           <Label htmlFor="tz">Time zone</Label>
           <Select id="tz" value={s.timeZone} onChange={(e) => setS({ ...s, timeZone: e.target.value })}>
@@ -101,64 +101,7 @@ export function GeneralSettingsForm({ settings, timeZones }: { settings: AppSett
           </Select>
           <BrowserTimeZone current={s.timeZone} onUse={(tz) => setS({ ...s, timeZone: tz })} />
         </div>
-        <div className="space-y-1">
-          <Label htmlFor="idle">Stop the active timer after (seconds idle)</Label>
-          <Input id="idle" type="number" min={30} max={3600} value={s.idleThresholdSec} onChange={(e) => setS({ ...s, idleThresholdSec: num(e.target.value) })} />
-        </div>
-        <div className="space-y-1">
-          <Label htmlFor="stale">Mark an open session interrupted after (hours)</Label>
-          <Input id="stale" type="number" min={1} max={168} value={s.staleSessionHours} onChange={(e) => setS({ ...s, staleSessionHours: num(e.target.value) })} />
-        </div>
       </div>
-
-      <fieldset className="space-y-2">
-        <legend className="text-xs font-medium text-muted">Spaced reviews: days until the first review, by how it went</legend>
-        <div className="grid grid-cols-5 gap-2">
-          {(["failed", "hints", "struggled", "independent", "easy"] as const).map((k) => (
-            <div key={k} className="space-y-1">
-              <Label htmlFor={`bi-${k}`} className="capitalize">
-                {k === "hints" ? "Needed hints" : k}
-              </Label>
-              <Input id={`bi-${k}`} type="number" min={1} max={365} value={bi[k]} onChange={(e) => setBase(k, num(e.target.value))} />
-            </div>
-          ))}
-        </div>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <div className="space-y-1">
-            <Label htmlFor="im">Gap × after Independent</Label>
-            <Input id="im" type="number" step="0.1" min={1} max={5} value={s.srs.independentMultiplier} onChange={(e) => setS({ ...s, srs: { ...s.srs, independentMultiplier: num(e.target.value) } })} />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="em">Gap × after Easy</Label>
-            <Input id="em" type="number" step="0.1" min={1} max={6} value={s.srs.easyMultiplier} onChange={(e) => setS({ ...s, srs: { ...s.srs, easyMultiplier: num(e.target.value) } })} />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="sf">Gap × after Struggled</Label>
-            <Input id="sf" type="number" step="0.1" min={0.1} max={1} value={s.srs.struggledFactor} onChange={(e) => setS({ ...s, srs: { ...s.srs, struggledFactor: num(e.target.value) } })} />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="mx">Longest gap (days)</Label>
-            <Input id="mx" type="number" min={7} max={3650} value={s.srs.maxIntervalDays} onChange={(e) => setS({ ...s, srs: { ...s.srs, maxIntervalDays: num(e.target.value) } })} />
-          </div>
-        </div>
-        <p className="text-[11px] text-subtle">Each solve multiplies the gap to the next review (7 → 14 → 28 … days). A failure starts it over; your history stays.</p>
-      </fieldset>
-
-      <fieldset className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-        <legend className="mb-2 text-xs font-medium text-muted">When a question counts as mastered</legend>
-        <div className="space-y-1">
-          <Label htmlFor="ms">Solves in a row without help</Label>
-          <Input id="ms" type="number" min={1} max={10} value={s.mastery.masteryStreak} onChange={(e) => setS({ ...s, mastery: { ...s.mastery, masteryStreak: num(e.target.value) } })} />
-        </div>
-        <div className="space-y-1">
-          <Label htmlFor="mg">…the last one at least (days) later</Label>
-          <Input id="mg" type="number" min={0} max={365} value={s.mastery.masteryMinGapDays} onChange={(e) => setS({ ...s, mastery: { ...s.mastery, masteryMinGapDays: num(e.target.value) } })} />
-        </div>
-        <div className="space-y-1">
-          <Label htmlFor="og">Days overdue before &quot;Needs review&quot;</Label>
-          <Input id="og" type="number" min={0} max={60} value={s.mastery.overdueGraceDays} onChange={(e) => setS({ ...s, mastery: { ...s.mastery, overdueGraceDays: num(e.target.value) } })} />
-        </div>
-      </fieldset>
 
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" checked={s.showPatterns} onChange={(e) => setS({ ...s, showPatterns: e.target.checked })} className="mt-0.5 size-4 accent-[var(--accent)]" />
@@ -167,6 +110,71 @@ export function GeneralSettingsForm({ settings, timeZones }: { settings: AppSett
           <span className="block text-xs text-muted">Off by default, because a pattern hints at the approach. When off, problem pages keep them one click away.</span>
         </span>
       </label>
+
+      <details>
+        <summary className="cursor-pointer text-xs font-medium text-muted">Advanced: timer, review gaps and mastery</summary>
+        <div className="mt-4 space-y-5">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1">
+              <Label htmlFor="idle">Stop the active timer after (seconds idle)</Label>
+              <Input id="idle" type="number" min={30} max={3600} value={s.idleThresholdSec} onChange={(e) => setS({ ...s, idleThresholdSec: num(e.target.value) })} />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="stale">Mark an open session interrupted after (hours)</Label>
+              <Input id="stale" type="number" min={1} max={168} value={s.staleSessionHours} onChange={(e) => setS({ ...s, staleSessionHours: num(e.target.value) })} />
+            </div>
+          </div>
+
+          <fieldset className="space-y-2">
+            <legend className="text-xs font-medium text-muted">Spaced reviews: days until the first review, by how it went</legend>
+            <div className="grid grid-cols-5 gap-2">
+              {(["failed", "hints", "struggled", "independent", "easy"] as const).map((k) => (
+                <div key={k} className="space-y-1">
+                  <Label htmlFor={`bi-${k}`} className="capitalize">
+                    {k === "hints" ? "Needed hints" : k}
+                  </Label>
+                  <Input id={`bi-${k}`} type="number" min={1} max={365} value={bi[k]} onChange={(e) => setBase(k, num(e.target.value))} />
+                </div>
+              ))}
+            </div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div className="space-y-1">
+                <Label htmlFor="im">Gap × after Independent</Label>
+                <Input id="im" type="number" step="0.1" min={1} max={5} value={s.srs.independentMultiplier} onChange={(e) => setS({ ...s, srs: { ...s.srs, independentMultiplier: num(e.target.value) } })} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="em">Gap × after Easy</Label>
+                <Input id="em" type="number" step="0.1" min={1} max={6} value={s.srs.easyMultiplier} onChange={(e) => setS({ ...s, srs: { ...s.srs, easyMultiplier: num(e.target.value) } })} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="sf">Gap × after Struggled</Label>
+                <Input id="sf" type="number" step="0.1" min={0.1} max={1} value={s.srs.struggledFactor} onChange={(e) => setS({ ...s, srs: { ...s.srs, struggledFactor: num(e.target.value) } })} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="mx">Longest gap (days)</Label>
+                <Input id="mx" type="number" min={7} max={3650} value={s.srs.maxIntervalDays} onChange={(e) => setS({ ...s, srs: { ...s.srs, maxIntervalDays: num(e.target.value) } })} />
+              </div>
+            </div>
+            <p className="text-[11px] text-subtle">Each solve multiplies the gap to the next review (7 → 14 → 28 … days). A failure starts it over; your history stays.</p>
+          </fieldset>
+
+          <fieldset className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <legend className="mb-2 text-xs font-medium text-muted">When a question counts as mastered</legend>
+            <div className="space-y-1">
+              <Label htmlFor="ms">Solves in a row without help</Label>
+              <Input id="ms" type="number" min={1} max={10} value={s.mastery.masteryStreak} onChange={(e) => setS({ ...s, mastery: { ...s.mastery, masteryStreak: num(e.target.value) } })} />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="mg">…the last one at least (days) later</Label>
+              <Input id="mg" type="number" min={0} max={365} value={s.mastery.masteryMinGapDays} onChange={(e) => setS({ ...s, mastery: { ...s.mastery, masteryMinGapDays: num(e.target.value) } })} />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="og">Days overdue before &quot;Needs review&quot;</Label>
+              <Input id="og" type="number" min={0} max={60} value={s.mastery.overdueGraceDays} onChange={(e) => setS({ ...s, mastery: { ...s.mastery, overdueGraceDays: num(e.target.value) } })} />
+            </div>
+          </fieldset>
+        </div>
+      </details>
 
       <div className="flex items-center gap-3">
         <Button type="submit" variant="primary" disabled={pending}>

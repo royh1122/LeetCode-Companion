@@ -22,7 +22,7 @@ The first time the dashboard is opened on a day, the scheduler runs these steps.
    - **Missed review days are caught up.** If a week's review days pass without the dashboard being opened (or a later review day is missed), the cohort reviews that were never assigned land on the next day it is opened, marked "Last week's review". They follow the same cumulative target as the last review day, so with Sunday at "rest" that is the whole cohort. Only the previous week is caught up.
 3. **New questions.** These are pulled from the top of the queue once per day (recorded in `plan_days`). How many is set by the weekly target (below): at most the day's share, `newPerWeekday[weekday]` (less on a light day, none on a skipped day).
    - **Backlog policy (default):** carried-over unfinished new questions, and new questions rescheduled onto today from an earlier day, take today's slots, so the open new list never exceeds one day's quota. Missed days don't create debt, and your queue position only moves when questions are actually assigned. Only the active plan's questions count: an archived plan's leftovers don't shrink a new plan's days.
-   - **Overlap policy (default `skip_practiced`):** a queue problem you already completed a session for (e.g. from an earlier list) is marked *skipped as practiced* instead of consuming quota. Use **Practice as new** on the Study plan page, or **Restart as new** on a question page, to opt in.
+   - **Overlap policy (default `skip_practiced`):** a queue problem you already completed a session for (e.g. from an earlier list) is marked *skipped as practiced* instead of consuming quota. Use **Practice as new** on the Study plan page, or **Add to today as new** on a question page, to opt in.
 4. **SRS reviews.** Problems whose next-review date is today or earlier, ranked by:
 
    `priority = daysOverdue / interval + weakness(failed/hints = 1, struggled = 0.5) + 0.25 × lapses`
@@ -49,11 +49,11 @@ The first time the dashboard is opened on a day, the scheduler runs these steps.
 
 ## Plans without weekly reviews
 
-Review days are optional. With none (Study plan: "—" on every day, or "No" in the plan setup), every finished question goes straight to spaced repetition: nothing is held for a weekend, a weak result is reviewed the next day, and there are no catch-up reviews. Days without new questions still show the spaced reviews due then.
+Review days are optional. With none (Settings → Study plan: "—" on every day, or "No" in the plan setup), every finished question goes straight to spaced repetition: nothing is held for a weekend, a weak result is reviewed the next day, and there are no catch-up reviews. Days without new questions still show the spaced reviews due then.
 
 ## Plan setup
 
-A new plan is set up from four plain choices; they only fill in the settings above, and Study plan shows the resulting numbers:
+A new plan is set up from four plain choices; they only fill in the settings above, and Settings → Study plan shows the resulting numbers:
 
 | Choice | Settings |
 |---|---|
@@ -75,7 +75,7 @@ Everything else keeps its default (spaced reviews per day 5, 3 on review days; o
 
 ## Daily time budget (optional)
 
-Off by default. When it's on (Study plan → **Plan by minutes instead of question count**), each day is filled by **estimated minutes** instead of fixed counts. The minutes are set per weekday (suggested: 90 on weekdays, 120 at weekends).
+Off by default. When it's on (Settings → Study plan → **Plan by minutes instead of question count**), each day is filled by **estimated minutes** instead of fixed counts. The minutes are set per weekday (suggested: 90 on weekdays, 120 at weekends).
 
 - **Order of a day.** These rules replace the review caps, which are kept but not used while the budget is on.
   1. Mandatory cohort reviews are always placed, even past the budget. They use up its minutes.
@@ -110,7 +110,7 @@ Both are kept. On the dashboard they share one **Reviews** card, weekly reviews 
 - **Pause plan.** Nothing is allocated automatically. The review backlog stays visible.
 - **Reschedule.** A new or mandatory task moves to the chosen date (today or later). A new question moved onto a day takes one of that day's slots instead of adding to it. An SRS task instead postpones the problem's next-review date, to a later day (it is already due today), and not while its session is in progress. A question started early with **Start one now** keeps counting toward the day it was taken from when moved. A postponement is kept until a session that ended after it was set; logging an older attempt leaves it in place.
 - **Reorder queue.** Move items top, up, down or bottom; remove them; or add any problem by URL or slug, at the front or end, or to today as new.
-- **Reshuffle.** A list set to mix topics can be given a new random order (Study plan → List order). Like switching the setting, it rearranges all of that list's waiting questions, including ones you moved by hand.
+- **Reshuffle.** A list set to mix topics can be given a new random order (Settings → Study plan → List order). Like switching the setting, it rearranges all of that list's waiting questions, including ones you moved by hand.
 
 ## Spaced repetition
 
