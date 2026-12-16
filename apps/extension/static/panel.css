@@ -89,6 +89,9 @@ fieldset { border: 0; padding: 0; margin: 0; }
 .chip.neutral { background: var(--fill-2); color: var(--muted); }
 .chip.warn { background: var(--warn-soft); color: var(--warn); }
 .row-between { display: flex; justify-content: space-between; }
+.label-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.label-row .label { margin-bottom: 0; }
+.label-row button { padding: 1px 6px; }
 .card { border-radius: 8px; background: var(--surface); box-shadow: var(--card-shadow); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
 .btns { display: flex; gap: 6px; flex-wrap: wrap; }
 .sync { margin-top: auto; padding: 8px 12px; border-top: 1px solid var(--border); font-size: 11.5px; display: flex; align-items: center; gap: 6px; background: var(--bg); }

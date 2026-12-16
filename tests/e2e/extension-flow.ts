@@ -313,6 +313,19 @@ async function main() {
     await expect(panel.locator("#s-title")).toContainText(/./);
     await expect(panel.locator("#s-subs li")).toHaveCount(4, { timeout: 10000 });
     await panel.fill("#s-notes", "Hash map of complements; forgot duplicates at first.");
+    await panel.fill("#s-tc", "O(n)");
+    // Copy for review: problem, last submitted code (synced already, kept locally) with its result, notes, complexity.
+    await ctx.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await panel.click("#s-copy-review");
+    await expect(panel.locator("#s-copy-review")).toHaveText("Copied ✓");
+    // The Windows clipboard hands text back with CRLF line endings.
+    const copied = (await panel.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, "\n");
+    for (const part of [`(https://leetcode.com/problems/${slug}/)`, "Result: Accepted", "(last submission)", "Code (python3):\n```python\n", "My notes:\nHash map of complements", "Time complexity: O(n)"])
+      if (!copied.includes(part)) throw new Error(`Copy for review text lacks ${JSON.stringify(part)}:\n${copied}`);
+    if (copied.includes("Space complexity")) throw new Error("empty space complexity was copied");
+    await panel.click("#s-copy-notes");
+    if ((await panel.evaluate(() => navigator.clipboard.readText())) !== "Hash map of complements; forgot duplicates at first.") throw new Error("Copy (notes) copied something else");
+    step("side panel copied the review text (problem, result, code, notes, complexity) and the notes alone");
     await panel.getByRole("radio", { name: /^Independent/ }).click();
     if (SHOTS) await panel.screenshot({ path: `${SHOTS}/ext-panel.png`, fullPage: true });
     await panel.click("#s-finish");

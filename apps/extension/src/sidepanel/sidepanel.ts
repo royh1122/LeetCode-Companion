@@ -7,8 +7,9 @@
 import { addDays, formatClock } from "@lcc/shared/dates";
 import { OUTCOMES, OUTCOME_LABELS, type Outcome } from "@lcc/shared/enums";
 import { displayActiveMs } from "../lib/activity";
-import type { Controller } from "../lib/controller";
+import type { Controller, LastCode } from "../lib/controller";
 import { send } from "../lib/messages";
+import { reviewText } from "../lib/review-text";
 
 type PanelState = Awaited<ReturnType<Controller["panelState"]>>;
 
@@ -331,6 +332,36 @@ $("s-finish").addEventListener("click", async () => {
   await send({ type: "finish", sessionId: s.id, reflection: { outcome, hintsUsed: ($<HTMLInputElement>("s-hints")).checked || outcome === "hints", ...text, nextReviewDate: review } });
   outcome = null;
   await refresh();
+});
+
+/** Copy text and show the result on the button for a moment. */
+async function copyWithFeedback(btn: HTMLButtonElement, text: () => Promise<string>, note = "") {
+  const label = btn.dataset.label ?? btn.textContent ?? "";
+  btn.dataset.label = label;
+  let shown: string;
+  try {
+    await navigator.clipboard.writeText(await text());
+    shown = `Copied ✓${note}`;
+  } catch {
+    shown = "Copy failed";
+  }
+  btn.textContent = shown;
+  setTimeout(() => {
+    if (btn.textContent === shown) btn.textContent = label;
+  }, 1500);
+}
+
+$("s-copy-notes").addEventListener("click", () => void copyWithFeedback($<HTMLButtonElement>("s-copy-notes"), async () => fieldEl("notes").value));
+
+$("s-copy-review").addEventListener("click", async () => {
+  const s = state?.session;
+  if (!s) return;
+  const last = await send<LastCode | null>({ type: "panel:code", sessionId: s.id }).catch(() => null);
+  // Code of a submission since deleted in the dashboard is not offered.
+  const sub = last ? s.submissions.find((x) => x.platformId === last.platformId) : undefined;
+  const code = last && (sub || !last.platformId) ? { ...last, verdict: sub ? String(sub.verdict) : null, totalCorrect: sub?.totalCorrect, totalTestcases: sub?.totalTestcases } : null;
+  const text = reviewText({ problem: s.problem, code, notes: fieldEl("notes").value, timeComplexity: fieldEl("timeComplexity").value, spaceComplexity: fieldEl("spaceComplexity").value });
+  await copyWithFeedback($<HTMLButtonElement>("s-copy-review"), async () => text, code ? "" : " (no code captured yet)");
 });
 
 $("s-abandon").addEventListener("click", async () => {

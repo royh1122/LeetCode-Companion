@@ -34,7 +34,10 @@
         <ul id="s-subs" class="subs"></ul>
       </div>
       <div>
-        <label class="label" for="s-notes">Notes <span id="s-notes-status" class="muted small"></span></label>
+        <div class="label-row">
+          <label class="label" for="s-notes">Notes <span id="s-notes-status" class="muted small"></span></label>
+          <button type="button" id="s-copy-notes" class="ghost small" title="Copy the notes">Copy</button>
+        </div>
         <textarea id="s-notes" rows="4" maxlength="20000" placeholder="Approach, mistakes, edge cases…"></textarea>
       </div>
       <div class="complexity">
@@ -47,6 +50,7 @@
           <input id="s-sc" class="mono" type="text" maxlength="200" placeholder="O(1)" autocomplete="off" spellcheck="false" />
         </div>
       </div>
+      <button type="button" id="s-copy-review" class="block" title="Copy the problem, your last submitted or run code with its result, your notes and complexity, to paste into an AI chat">Copy for review</button>
       <fieldset>
         <legend class="label">How did it go?</legend>
         <div id="s-outcomes" class="outcomes" role="radiogroup" aria-label="How did it go?"></div>

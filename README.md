@@ -172,6 +172,7 @@ Today then shows a short **Getting started** checklist (list, plan, first questi
 1. Open the dashboard. **Today** lists your questions.
 2. Click **Start** (or **Review**). This creates a session, opens the problem on LeetCode in a reused tab, and shows the session workspace in the dashboard.
 3. Solve on LeetCode as usual. Each **Submit** is captured with its code and verdict and appears in the side panel and the dashboard within a second or two. **Run** results are stored separately and never counted as submissions.
+   To have an AI chat check your attempt, click **Copy for review** in the side panel. It copies the problem name and link, the code of your last Submit or Run with its result, your notes and your time and space complexity, ready to paste. Empty fields are left out, and the problem statement is not included. Notes also has its own **Copy** button.
 4. In the side panel (or the dashboard session page), pick how it went (keys **1–5**), add a one-line note, and click **Finish**. The recommended next-review date is shown, and you can override it.
 5. Go back to Today for the next question.
 

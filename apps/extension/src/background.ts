@@ -86,6 +86,8 @@ async function handle(msg: BgRequest, sender: chrome.runtime.MessageSender): Pro
       return controller.abandon(msg.sessionId);
     case "panel:get":
       return controller.panelState(msg.tabId ?? null);
+    case "panel:code":
+      return controller.lastCode(msg.sessionId);
     case "panel:input":
       if (tabId != null) await controller.onPanelInput(tabId);
       return null;

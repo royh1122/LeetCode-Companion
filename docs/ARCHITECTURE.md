@@ -76,7 +76,7 @@ LeetCode page ──(MAIN world: fetch/XHR observer)──postMessage──▶ i
 
 - `Controller` (`apps/extension/src/lib/controller.ts`) holds all logic.
   - Every operation runs under a promise mutex and reads and writes `chrome.storage`. A killed service worker loses nothing.
-  - `chrome.storage.local` holds config, the event queue, local sessions and pending checks.
+  - `chrome.storage.local` holds config, the event queue, local sessions and pending checks. It also keeps the code of each open session's last Submit or Run (`lastCode`) for the panel's **Copy for review**, because the queued copy is removed once it syncs.
   - `chrome.storage.session` holds tab bindings and pending study-plan offers, which are only valid for one browser run.
 - **Queue**
   - Events carry a UUID and a sequence number and are flushed in order, in batches of 50.

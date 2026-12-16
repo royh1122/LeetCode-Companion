@@ -16,6 +16,7 @@ export type BgRequest =
   | { type: "abandon"; sessionId: string }
   | { type: "panel:get"; tabId?: number | null }
   | { type: "panel:input"; tabId: number }
+  | { type: "panel:code"; sessionId: string }
   | { type: "sync:now" }
   | { type: "sync:retry" }
   | { type: "list:import"; tabId?: number }

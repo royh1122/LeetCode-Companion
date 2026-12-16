@@ -30,6 +30,16 @@ export interface LocalSubmission {
   submittedAt: number;
   lang: string | null;
   hasCode: boolean;
+  totalCorrect?: number | null;
+  totalTestcases?: number | null;
+}
+
+/** The code of a session's last Submit or Run, kept locally for "Copy for review" (the queued copy goes once synced). */
+export interface LastCode {
+  platformId: string | null;
+  kind: "submit" | "run";
+  lang: string | null;
+  code: string;
 }
 
 export type LocalStatus = "in_progress" | "paused" | "completed" | "abandoned";
@@ -617,6 +627,14 @@ export class Controller {
           bound.updatedAt = now;
           sessions[bound.id] = bound;
           await this.deps.local.set({ sessions });
+          if (m.code) {
+            // One entry per open session, so the stored code stays small.
+            const kept = (await this.deps.local.get<Record<string, LastCode>>("lastCode")) ?? {};
+            const lastCode: Record<string, LastCode> = {};
+            for (const [id, c] of Object.entries(kept)) if (sessions[id]?.status === "in_progress" || sessions[id]?.status === "paused") lastCode[id] = c;
+            lastCode[bound.id] = { platformId: pid, kind: m.type, lang: m.lang, code: m.code };
+            await this.deps.local.set({ lastCode });
+          }
         }
         void this.flush();
         return;
@@ -644,8 +662,9 @@ export class Controller {
       const s = sid ? sessions[sid] : undefined;
       if (s) {
         const sub = s.submissions.find((x) => x.platformId === m.id);
-        if (sub) sub.verdict = m.result.verdict;
-        else s.submissions.push({ platformId: m.id, kind: pending?.kind ?? m.kind, verdict: m.result.verdict, submittedAt: now, lang: m.result.lang, hasCode: false });
+        const tests = { totalCorrect: m.result.totalCorrect, totalTestcases: m.result.totalTestcases };
+        if (sub) Object.assign(sub, { verdict: m.result.verdict }, tests);
+        else s.submissions.push({ platformId: m.id, kind: pending?.kind ?? m.kind, verdict: m.result.verdict, submittedAt: now, lang: m.result.lang, hasCode: false, ...tests });
         s.updatedAt = now;
         sessions[s.id] = s;
         await this.deps.local.set({ sessions });
@@ -1048,6 +1067,11 @@ export class Controller {
         : null,
       now,
     };
+  }
+
+  /** The code of the session's last Submit or Run, if it was captured while the panel's session was bound. */
+  async lastCode(sessionId: string): Promise<LastCode | null> {
+    return (await this.deps.local.get<Record<string, LastCode>>("lastCode"))?.[sessionId] ?? null;
   }
 
   async tabState(tabId: number) {
