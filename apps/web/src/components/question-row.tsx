@@ -1,4 +1,4 @@
-import { Check, ExternalLink, History } from "lucide-react";
+import { Check, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import type { TodayItem } from "@lcc/db";
 import { problemUrl } from "@lcc/shared";
@@ -45,29 +45,33 @@ export function QuestionRow({ item, today, showPatterns }: { item: TodayItem; to
             {a.status === "in_progress" ? <Badge tone="info">In progress</Badge> : null}
             {item.estimate && !done && !inactive ? (
               <span className="tabular text-subtle" title={`Estimate: ${item.estimate.reason}`}>
-                · ~{item.estimate.minutes} min
+                ~{item.estimate.minutes} min
               </span>
             ) : null}
           </div>
         </div>
       </div>
       <div className="hidden w-56 shrink-0 items-center gap-3 text-xs text-muted lg:flex">
-        <div className="w-24">{stats.completedCount > 0 ? <OutcomeBadge o={stats.lastOutcome} /> : <span className="text-subtle">New to you</span>}</div>
-        <div className="tabular w-28 leading-tight">
-          <div>
-            {stats.completedCount} session{stats.completedCount === 1 ? "" : "s"}
-          </div>
-          <div className="text-subtle">{stats.lastPracticedAt ? relativeTime(stats.lastPracticedAt) : "never practiced"}</div>
-        </div>
+        {/* Empty for a question never practiced: nothing to say yet. */}
+        {stats.completedCount > 0 ? (
+          <>
+            <div className="w-24">
+              <OutcomeBadge o={stats.lastOutcome} />
+            </div>
+            <div className="tabular w-28 leading-tight">
+              <div>
+                {stats.completedCount} session{stats.completedCount === 1 ? "" : "s"}
+              </div>
+              {stats.lastPracticedAt ? <div className="text-subtle">{relativeTime(stats.lastPracticedAt)}</div> : null}
+            </div>
+          </>
+        ) : null}
       </div>
       <div className="flex shrink-0 items-center gap-1">
         {!done && !inactive ? <PracticeButton problemId={p.id} assignmentId={a.id} resume={!!item.openSessionId} label={a.type === "new" ? "Start" : "Review"} /> : null}
         <a href={problemUrl(p.slug)} target="_blank" rel="noreferrer" className={cn(buttonVariants({ variant: "ghost", size: "icon-sm" }), "hidden sm:inline-flex")} aria-label={`Open ${p.title} on LeetCode`} title="Open on LeetCode">
           <ExternalLink />
         </a>
-        <Link href={`/problems/${p.slug}`} className={buttonVariants({ variant: "ghost", size: "icon-sm" })} aria-label={`History for ${p.title}`} title="View history">
-          <History />
-        </Link>
         {!done && !inactive ? <AssignmentMenu assignmentId={a.id} today={today} canSkip={a.status === "pending"} /> : <span className="w-7" />}
       </div>
     </li>

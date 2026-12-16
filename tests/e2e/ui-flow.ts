@@ -74,6 +74,7 @@ async function main() {
   await page.goto(BASE + slugHref);
   await expect(page.getByText("Two pointers from both ends")).toBeVisible();
   await expect(page.getByText("Struggled").first()).toBeVisible();
+  await page.getByText("Insight, pattern, complexity").click(); // folded while empty
   await page.locator("#n-insight").fill("Merge by alternating indices.");
   await expect(page.getByText("Saved", { exact: true }).first()).toBeVisible({ timeout: 5000 });
   await shot(page, "03-problem");

@@ -29,7 +29,7 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
     sort: (sp.sort as LibraryFilters["sort"]) || undefined,
   };
   const rows = searchLibrary(d, settings, filters);
-  const limit = limitParam(sp.limit, 400);
+  const limit = limitParam(sp.limit, 100);
   const lists = listStudyLists(d);
   const { patterns, topics } = allPatternsAndTopics(d);
   const today = todayFor(d);
@@ -170,7 +170,7 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
         ) : (
           <EmptyState title="No questions match these filters" />
         )}
-        {rows.length > limit ? <ShowMore shown={limit} total={rows.length} step={400} params={sp} path="/library" /> : null}
+        {rows.length > limit ? <ShowMore shown={limit} total={rows.length} step={100} params={sp} path="/library" /> : null}
       </Card>
     </div>
   );

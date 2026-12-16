@@ -69,8 +69,8 @@ export function DoMoreToday({ remaining, behind, lightens }: { remaining: number
     .join(", ");
   return (
     <span className="flex flex-wrap items-center justify-end gap-2">
-      <span className="text-xs text-subtle" title="Counts toward this week's target. Never takes from next week.">
-        {remaining} left this week · {hint}
+      <span className="text-xs text-subtle" title={`Adding ${count}: ${hint}. Never takes from next week.`}>
+        {remaining} left this week
       </span>
       <Select aria-label="How many more" className="h-7 w-14 px-1.5 text-xs" value={count} onChange={(e) => setN(Number(e.target.value))}>
         {Array.from({ length: max }, (_, i) => i + 1).map((k) => (

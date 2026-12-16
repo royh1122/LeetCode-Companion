@@ -24,7 +24,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
     from: sp.from || undefined,
     to: sp.to || undefined,
   };
-  const limit = limitParam(sp.limit, 300);
+  const limit = limitParam(sp.limit, 50);
   // One extra row tells whether there are more.
   const fetched = listSessionHistory(d, { ...f, limit: limit + 1 });
   const more = fetched.length > limit;
@@ -111,7 +111,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
                     </td>
                     <td className="px-2 py-2">
                       {s.status === "completed" ? <OutcomeBadge o={s.outcome} /> : <Badge tone="outline">{s.status.replace("_", " ")}</Badge>}
-                      {s.hintsUsed ? (
+                      {s.hintsUsed && s.outcome !== "hints" ? (
                         <Badge tone="warn" className="ml-1">
                           Hints
                         </Badge>
@@ -129,7 +129,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
           ) : (
             <EmptyState title={active ? "No sessions match" : "No sessions yet"}>{active ? "Try clearing a filter." : "Finished sessions show up here."}</EmptyState>
           )}
-          {more ? <ShowMore shown={limit} total={null} step={300} params={sp} path="/history" /> : null}
+          {more ? <ShowMore shown={limit} total={null} step={50} params={sp} path="/history" /> : null}
         </Card>
 
         <Card>

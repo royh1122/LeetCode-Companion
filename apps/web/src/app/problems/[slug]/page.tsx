@@ -39,6 +39,7 @@ export default async function ProblemPage({ params }: { params: Promise<{ slug: 
   const detail = getProblemDetail(d, slug);
   if (!detail) notFound();
   const { problem: p, stats, reviewState: rs, notes, sessions, today } = detail;
+  const noteText = (notes ?? {}) as unknown as Record<string, string | null>;
   const { timeZone: tz, showPatterns } = getAppSettings(d);
   const completed = sessions.filter((s) => s.status === "completed");
   const series = problemPerformanceSeries(sessions);
@@ -152,7 +153,7 @@ export default async function ProblemPage({ params }: { params: Promise<{ slug: 
                             {s.submitCount} sub{s.submitCount === 1 ? "" : "s"}
                           </span>
                           {s.finalVerdict ? <VerdictBadge v={s.finalVerdict} /> : null}
-                          {s.hintsUsed ? <Badge tone="warn">Hints</Badge> : null}
+                          {s.hintsUsed && s.outcome !== "hints" ? <Badge tone="warn">Hints</Badge> : null}
                           {s.origin === "manual_log" ? <Badge tone="outline">Logged manually</Badge> : null}
                           <span className="ml-auto text-xs text-subtle">{s.nextReviewDate ? `next → ${s.nextReviewDate}${s.nextReviewOverridden ? " (you chose)" : ""}` : ""}</span>
                         </summary>
@@ -260,12 +261,16 @@ export default async function ProblemPage({ params }: { params: Promise<{ slug: 
         <aside>
           <Card className="lg:sticky lg:top-6">
             <CardHeader title="Permanent notes" description="Notes about the question itself, kept across sessions. Autosaved." />
-            <div className="space-y-3 p-4">
-              {NOTE_FIELDS.map((f) => (
-                <ProblemNoteField key={f.field} problemId={p.id} field={f.field} label={f.label} placeholder={f.placeholder} rows={f.rows} initial={(notes as unknown as Record<string, string> | null)?.[f.field] ?? ""} />
-              ))}
-              {detail.noteRevisions.length ? <p className="text-[11px] text-subtle">{detail.noteRevisions.length} earlier version(s) saved (included in JSON export).</p> : null}
-            </div>
+            {/* Folded while all empty: most notes go in the session (side panel). */}
+            <details className="p-4" open={NOTE_FIELDS.some((f) => noteText[f.field])}>
+              <summary className="cursor-pointer text-sm font-medium">Insight, pattern, complexity, edge cases…</summary>
+              <div className="mt-3 space-y-3">
+                {NOTE_FIELDS.map((f) => (
+                  <ProblemNoteField key={f.field} problemId={p.id} field={f.field} label={f.label} placeholder={f.placeholder} rows={f.rows} initial={noteText[f.field] ?? ""} />
+                ))}
+                {detail.noteRevisions.length ? <p className="text-[11px] text-subtle">{detail.noteRevisions.length} earlier version(s) saved (included in JSON export).</p> : null}
+              </div>
+            </details>
           </Card>
         </aside>
       </div>
