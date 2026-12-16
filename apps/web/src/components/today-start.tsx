@@ -26,7 +26,11 @@ export function StartOneNowButton({ again = false, variant = "primary" }: { agai
       >
         <Play /> {again ? "Start another" : "Start one now"}
       </Button>
-      {error ? <span className="text-xs text-bad">{error}</span> : null}
+      {error ? (
+        <span role="alert" className="text-xs text-bad">
+          {error}
+        </span>
+      ) : null}
     </span>
   );
 }
@@ -42,6 +46,7 @@ export interface GettingStartedSteps {
 export function GettingStarted({ steps, firstQuestionAction }: { steps: GettingStartedSteps; firstQuestionAction: React.ReactNode }) {
   const [pending, start] = useTransition();
   const [hidden, setHidden] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   if (hidden) return null;
   const rows: { done: boolean; title: string; hint?: string; action?: React.ReactNode }[] = [
     { done: steps.list, title: "Choose a question list" },
@@ -65,19 +70,28 @@ export function GettingStarted({ steps, firstQuestionAction }: { steps: GettingS
         <h2 className="text-sm font-semibold">
           Getting started <span className="font-normal text-muted">· {done} of {rows.length} done</span>
         </h2>
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={pending}
-          onClick={() =>
-            start(async () => {
-              const r = await hideGettingStartedAction();
-              if (r.ok) setHidden(true);
-            })
-          }
-        >
-          <X /> Hide
-        </Button>
+        <span className="flex items-center gap-2">
+          {error ? (
+            <span role="alert" className="text-xs text-bad">
+              {error}
+            </span>
+          ) : null}
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={pending}
+            onClick={() =>
+              start(async () => {
+                setError(null);
+                const r = await hideGettingStartedAction();
+                if (r.ok) setHidden(true);
+                else setError(r.error ?? "Couldn't hide it");
+              })
+            }
+          >
+            <X /> Hide
+          </Button>
+        </span>
       </div>
       <ul className="divide-y divide-border">
         {rows.map((r) => (

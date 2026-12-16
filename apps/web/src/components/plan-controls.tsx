@@ -203,12 +203,19 @@ export function DayModeControls({
 }
 
 export function PauseButton({ planId, paused }: { planId: number; paused: boolean }) {
-  const { pending, run } = useAction();
+  const { pending, run, error } = useAction();
   return (
-    <Button size="sm" disabled={pending} onClick={() => run(() => setPlanPausedAction(planId, !paused))}>
-      {paused ? <Play /> : <Pause />}
-      {paused ? "Resume plan" : "Pause plan"}
-    </Button>
+    <>
+      <Button size="sm" disabled={pending} onClick={() => run(() => setPlanPausedAction(planId, !paused))}>
+        {paused ? <Play /> : <Pause />}
+        {paused ? "Resume plan" : "Pause plan"}
+      </Button>
+      {error ? (
+        <span role="alert" className="text-xs text-bad">
+          {error}
+        </span>
+      ) : null}
+    </>
   );
 }
 
@@ -272,7 +279,7 @@ export function PlanSettingsForm({
         </div>
       </div>
 
-      <fieldset className="space-y-2">
+      <fieldset className="min-w-0 space-y-2">
         <legend className="text-xs font-medium text-muted">Weekly schedule</legend>
         <label className="flex items-start gap-2 text-sm">
           <input
@@ -413,7 +420,8 @@ export function PlanSettingsForm({
                       <option value="spread">Mix topics</option>
                     </Select>
                   ) : null}
-                  {active && listOrderMode(saved, slug) === "spread" ? (
+                  {/* Only for a list the saved plan has: the server can't reshuffle one not saved yet. */}
+                  {active && saved.listSlugs.includes(slug) && listOrderMode(saved, slug) === "spread" ? (
                     <ReshuffleButton planId={planId} slug={slug} disabled={listOrderMode(s, slug) !== "spread"} />
                   ) : null}
                   {active && idx > 0 ? (
@@ -490,9 +498,16 @@ export function QueueControls({ planId, problemId, status }: { planId: number; p
   const { pending, run, error } = useAction();
   if (status === "skipped_practiced" || status === "removed") {
     return (
-      <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(() => enqueueAction(planId, problemId, "front"))} title="Practice it as a new question">
-        <Plus /> Practice as new
-      </Button>
+      <span className="flex items-center gap-2">
+        <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(() => enqueueAction(planId, problemId, "front"))} title="Practice it as a new question">
+          <Plus /> Practice as new
+        </Button>
+        {error ? (
+          <span role="alert" className="text-[11px] text-bad">
+            {error}
+          </span>
+        ) : null}
+      </span>
     );
   }
   if (status !== "pending") return null;
@@ -523,7 +538,11 @@ export function QueueControls({ planId, problemId, status }: { planId: number; p
       >
         <Trash2 />
       </Button>
-      {error ? <span className="text-[11px] text-bad">{error}</span> : null}
+      {error ? (
+        <span role="alert" className="text-[11px] text-bad">
+          {error}
+        </span>
+      ) : null}
     </span>
   );
 }
@@ -542,9 +561,8 @@ export function AddProblemForm({ planId, today }: { planId: number | null; today
         run(async () => {
           const r = await addProblemBySlug(slug, title);
           if (!r.ok) return r;
-          if (where === "today") return addToDayAction(r.data.id, today, true);
-          if (planId == null) return { ok: false, error: "No active plan" };
-          const q = await enqueueAction(planId, r.data.id, where);
+          if (where !== "today" && planId == null) return { ok: false, error: "No active plan" };
+          const q = where === "today" ? await addToDayAction(r.data.id, today, true) : await enqueueAction(planId!, r.data.id, where);
           if (q.ok) {
             setSlug("");
             setTitle("");

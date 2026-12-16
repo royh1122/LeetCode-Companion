@@ -30,7 +30,7 @@ function newDayReason(reason: NewDayReason, today: string): string {
     case "skipped":
       return "You skipped today. Your place in the queue is kept.";
     case "target_done":
-      return "You've already done this week's new questions.";
+      return "This week's new questions are done or already scheduled.";
     case "paused":
       return "Your plan is paused.";
     case "queue_empty":

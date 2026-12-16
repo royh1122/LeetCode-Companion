@@ -43,19 +43,19 @@ export function PullMore({ available }: { available: number }) {
   return (
     <span className="flex items-center gap-2">
       {msg ? <span className="text-xs text-muted">{msg}</span> : null}
-      {[3, 5].map((n) => (
+      {[...new Set([3, 5].map((n) => Math.min(n, available)))].map((n) => (
         <Button
           key={n}
           size="sm"
           disabled={pending}
           onClick={() =>
             start(async () => {
-              const r = await pullMoreReviewsAction(Math.min(n, available));
+              const r = await pullMoreReviewsAction(n);
               setMsg(r.ok ? `Added ${r.data} to today` : r.error);
             })
           }
         >
-          Pull {Math.min(n, available)} into today
+          Pull {n} into today
         </Button>
       ))}
     </span>

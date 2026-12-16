@@ -65,7 +65,7 @@ export function describeSetup(c: SetupChoice, today: LocalDate): string {
   const when = first === today ? "today" : WEEKDAY_NAMES[weekdayOf(first)];
   let s: string;
   if (c.pace.kind === "minutes") {
-    s = `Each day is filled with about ${Math.round(c.pace.minutes)} minutes of work, with new questions ${days}`;
+    s = `Each day is filled up to about ${Math.round(c.pace.minutes)} minutes of work, with new questions ${days}`;
     s += c.weeklyReview ? ", and you review the week's questions together at the weekend." : "; each question comes back for review when it's due.";
   } else {
     s = `You'll get ${SETUP_PACE_NEW[c.pace.kind]} new questions ${days}`;

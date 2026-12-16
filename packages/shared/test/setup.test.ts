@@ -66,7 +66,7 @@ describe("firstStudyDate / describeSetup", () => {
       "You'll get 3 new questions every day; each comes back for review when it's due. Your first questions arrive today.",
     );
     expect(describeSetup({ ...base, pace: { kind: "minutes", minutes: 60 }, studyDays: [1, 3, 5] }, MON)).toBe(
-      "Each day is filled with about 60 minutes of work, with new questions on Mon, Wed and Fri, and you review the week's questions together at the weekend. Your first questions arrive today.",
+      "Each day is filled up to about 60 minutes of work, with new questions on Mon, Wed and Fri, and you review the week's questions together at the weekend. Your first questions arrive today.",
     );
   });
 });

@@ -71,7 +71,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
         }
       />
 
-      <div className="grid items-start gap-6 xl:grid-cols-[400px_1fr]">
+      <div className="grid items-start gap-6 xl:grid-cols-[400px_1fr] [&>*]:min-w-0">
         <Card>
           <CardHeader
             title="Next 14 days"
@@ -84,9 +84,9 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
           <ul className="divide-y divide-border text-xs">
             {upcoming.days.map((day) => (
               <li key={day.date} className="px-4 py-2.5">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-1">
                   <span className="font-medium">{formatLocalDate(day.date)}</span>
-                  <span className="flex gap-1">
+                  <span className="flex flex-wrap gap-1">
                     {day.skipped ? <Badge tone="outline">Skipped</Badge> : null}
                     {day.lightNew != null ? <Badge tone="outline">Light</Badge> : null}
                     {day.budget ? <Badge tone={day.budget.lightMinutes != null ? "outline" : "neutral"}>{day.budget.lightMinutes != null ? `Light · ${day.budget.minutes} min` : `${day.budget.minutes} min`}</Badge> : null}
