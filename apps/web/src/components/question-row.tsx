@@ -32,7 +32,7 @@ export function QuestionRow({ item, today, showPatterns }: { item: TodayItem; to
                 Weekly
               </Badge>
             ) : a.type === "srs_review" ? (
-              <Badge tone="outline" title="Spaced-repetition review: due by its own schedule">
+              <Badge tone="outline" title="Spaced review: this question is due back">
                 Spaced
               </Badge>
             ) : null}

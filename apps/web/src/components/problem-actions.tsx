@@ -30,7 +30,7 @@ export function ScheduleButtons({ problemId, today, hasHistory }: { problemId: n
       </Button>
       {hasHistory ? (
         <Button size="sm" variant="ghost" disabled={pending} title="Adds it to today as a new question; history is kept" onClick={() => run(() => restartProblemAction(problemId), "Added to today as new")}>
-          <RotateCcw /> Restart as new
+          <RotateCcw /> Add to today as new
         </Button>
       ) : null}
       {msg ? <span className={msg.ok ? "text-xs text-good" : "text-xs text-bad"}>{msg.text}</span> : null}
@@ -49,7 +49,7 @@ export function LogPastAttempt({ problemId, today }: { problemId: number; today:
     return (
       <span className="flex items-center gap-2">
         <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>
-          <History /> Log a past attempt / mark completed
+          <History /> Log past attempt
         </Button>
         {msg?.ok ? <span className="text-xs text-good">{msg.text}</span> : null}
       </span>

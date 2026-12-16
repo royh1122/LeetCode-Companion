@@ -43,7 +43,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   const s = a.sessionLevel;
   return (
     <div className="space-y-6">
-      <PageHeader title="Analytics" description="Unique-problem metrics and session-level metrics are kept separate: re-solving a problem adds sessions, not problems." />
+      <PageHeader title="Analytics" />
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card className="p-4">
@@ -75,8 +75,8 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         </div>
         <MasteryBar counts={a.masteryCounts} total={u.totalProblems} />
         <p className="mt-2 text-[11px] text-subtle">
-          Mastered requires {mastery.masteryStreak} independent solve{mastery.masteryStreak === 1 ? "" : "s"} in a row
-          {mastery.masteryMinGapDays > 0 ? ` with the last after a ≥${mastery.masteryMinGapDays}-day gap` : ""} (configurable in Settings). Accepted alone never counts.
+          Mastered = {mastery.masteryStreak} solve{mastery.masteryStreak === 1 ? "" : "s"} in a row without help
+          {mastery.masteryMinGapDays > 0 ? `, the last at least ${mastery.masteryMinGapDays} days later` : ""}. An Accepted alone doesn&apos;t count.
         </p>
       </Card>
 
@@ -90,7 +90,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
       <Card className="overflow-x-auto">
         <CardHeader
           title="By topic"
-          description="A problem with several patterns/tags counts toward each of them, so rows can add up to more than the total."
+          description="A question with several tags counts in each."
           actions={
             <div className="flex rounded-md border border-border p-0.5 text-xs">
               <Link href="/analytics" className={`rounded px-2 py-1 ${a.groupBy === "pattern" ? "bg-surface-2 text-fg" : "text-muted"}`}>

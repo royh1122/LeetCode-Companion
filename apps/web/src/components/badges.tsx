@@ -67,7 +67,7 @@ export function VerdictBadge({ v }: { v: string | null | undefined }) {
 
 export const ASSIGNMENT_TYPE_LABEL: Record<string, string> = {
   new: "New",
-  weekend_review: "Mandatory review",
+  weekend_review: "Weekly review",
   srs_review: "Spaced review",
   manual: "Added",
 };
@@ -75,7 +75,7 @@ export const ASSIGNMENT_TYPE_LABEL: Record<string, string> = {
 export const SESSION_TYPE_LABEL: Record<string, string> = {
   first_attempt: "First attempt",
   repeat_new: "Practice as new",
-  weekend_review: "Weekend review",
+  weekend_review: "Weekly review",
   srs_review: "Spaced review",
   free_practice: "Extra practice",
 };

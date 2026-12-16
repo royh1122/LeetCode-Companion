@@ -131,7 +131,7 @@ export default async function ProblemPage({ params }: { params: Promise<{ slug: 
       <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
         <div className="min-w-0 space-y-6">
           <Card>
-            <CardHeader title="Session history" description="Every attempt is kept separately — notes, submissions and code included." />
+            <CardHeader title="Session history" />
             {sessions.length ? (
               <ol className="divide-y divide-border">
                 {[...sessions].reverse().map((s, ri) => {
@@ -224,7 +224,7 @@ export default async function ProblemPage({ params }: { params: Promise<{ slug: 
 
           {detail.unattributed.length ? (
             <Card>
-              <CardHeader title="Unlinked submissions" description="Captured, but it wasn't clear which session they belong to. Link them manually." />
+              <CardHeader title="Unlinked submissions" description="Not matched to a session. Link them yourself." />
               <ul className="divide-y divide-border text-xs">
                 {detail.unattributed.map((u) => (
                   <li key={u.id} className="flex flex-wrap items-center gap-3 px-4 py-2">
@@ -243,7 +243,7 @@ export default async function ProblemPage({ params }: { params: Promise<{ slug: 
           ) : null}
 
           <Card>
-            <CardHeader title="Compare code" description="Line diff between any two captured versions — e.g. your first Accepted vs. your latest." />
+            <CardHeader title="Compare code" description="Compare any two saved versions." />
             <div className="p-4">
               <CodeDiff versions={versions} defaultA={firstAcceptedVersion?.id ?? versions[0]?.id} defaultB={lastVersion?.id} />
             </div>
@@ -259,7 +259,7 @@ export default async function ProblemPage({ params }: { params: Promise<{ slug: 
 
         <aside>
           <Card className="lg:sticky lg:top-6">
-            <CardHeader title="Permanent notes" description="Concept-level notes for this problem. Autosaved; earlier versions are kept." />
+            <CardHeader title="Permanent notes" description="Notes about the question itself, kept across sessions. Autosaved." />
             <div className="space-y-3 p-4">
               {NOTE_FIELDS.map((f) => (
                 <ProblemNoteField key={f.field} problemId={p.id} field={f.field} label={f.label} placeholder={f.placeholder} rows={f.rows} initial={(notes as unknown as Record<string, string> | null)?.[f.field] ?? ""} />

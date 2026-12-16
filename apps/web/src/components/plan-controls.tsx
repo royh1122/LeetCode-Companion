@@ -42,9 +42,9 @@ export function SkipTodayButton({ planId, today, skipped }: { planId: number; to
   return (
     <span className="flex items-center gap-2">
       {error ? <span className="text-bad">{error}</span> : null}
-      <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(() => skipDayAction(planId, today, !skipped))}>
+      <Button size="sm" variant="ghost" disabled={pending} title={skipped ? undefined : "Today's new questions go back to the queue; your place is kept."} onClick={() => run(() => skipDayAction(planId, today, !skipped))}>
         {skipped ? <Undo2 /> : null}
-        {skipped ? "Un-skip today" : "Skip today (keep my place)"}
+        {skipped ? "Un-skip today" : "Skip today"}
       </Button>
     </span>
   );
@@ -286,9 +286,9 @@ export function PlanSettingsForm({
             }}
           />
           <span>
-            Daily time budget
+            Plan by minutes instead of question count
             <span className="block text-xs text-subtle">
-              Fill each day by estimated minutes: mandatory reviews, then due reviews, then new questions with the time left. Estimates come from your own timed sessions. New questions per day become a maximum.
+              Each day is filled up to its minutes, using your own past session times: weekly reviews first, then due reviews, then new questions. The new questions per day become a maximum.
             </span>
           </span>
         </label>
@@ -324,7 +324,7 @@ export function PlanSettingsForm({
                 ))}
               </tr>
               <tr>
-                <td className="py-1 pr-2 text-xs text-muted">Mandatory review</td>
+                <td className="py-1 pr-2 text-xs text-muted">Weekly review</td>
                 {order.map((wd) => {
                   const r = reviewFor(wd);
                   return (
@@ -332,11 +332,11 @@ export function PlanSettingsForm({
                       <Select
                         value={!r ? "off" : r.quota == null ? "rest" : String(r.quota)}
                         onChange={(e) => setReview(wd, e.target.value)}
-                        aria-label={`Mandatory review on ${WEEKDAY_SHORT[wd]}`}
+                        aria-label={`Weekly review on ${WEEKDAY_SHORT[wd]}`}
                         className="px-1 text-center"
                       >
                         <option value="off">—</option>
-                        <option value="rest">Rest</option>
+                        <option value="rest">All</option>
                         {[3, 5, 8, 10, 12, 13, 15, 20, 25].map((n) => (
                           <option key={n} value={n}>
                             {n}
@@ -352,13 +352,13 @@ export function PlanSettingsForm({
           </table>
         </div>
         <p className="text-xs text-subtle">
-          Weekly new {s.timeBudget ? "maximum" : "total"}: {s.newPerWeekday.reduce((a, b) => a + b, 0)}. Mandatory reviews cover the questions you completed earlier in the same Monday–Sunday week; &quot;Rest&quot; takes whatever remains.
-          {s.timeBudget ? " Mandatory reviews are always placed, even past the day's minutes." : ""}
+          Weekly new {s.timeBudget ? "maximum" : "total"}: {s.newPerWeekday.reduce((a, b) => a + b, 0)}. A weekly review goes back over the questions you finished earlier that week (Monday–Sunday); &quot;All&quot; takes whatever is left.
+          {s.timeBudget ? " Weekly reviews always fit, even past the day's minutes." : ""}
         </p>
         {s.timeBudget ? (
           <div className="flex items-center gap-2">
             <Label htmlFor="minnew" className="text-xs text-muted">
-              Minimum new questions per study day
+              Minimum new questions per day
             </Label>
             <Input
               id="minnew"
@@ -369,33 +369,33 @@ export function PlanSettingsForm({
               value={s.timeBudget.minNewPerDay}
               onChange={(e) => setS({ ...s, timeBudget: { ...s.timeBudget!, minNewPerDay: Math.max(0, Math.min(10, Math.round(Number(e.target.value)) || 0)) } })}
             />
-            <span className="text-xs text-subtle">placed even when reviews fill the day, so your lists keep moving (not on light days).</span>
+            <span className="text-xs text-subtle">even on review-heavy days, so your lists keep moving (not on light days).</span>
           </div>
         ) : null}
       </fieldset>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <Label htmlFor="srscap">Spaced-repetition reviews per day</Label>
+          <Label htmlFor="srscap">Spaced reviews per day</Label>
           <Input id="srscap" type="number" min={0} max={100} disabled={!!s.timeBudget} value={s.srsDailyCap} onChange={(e) => setS({ ...s, srsDailyCap: Number(e.target.value) })} />
           {s.timeBudget ? <p className="text-xs text-subtle">Not used while the time budget is on: reviews fill the minutes instead.</p> : null}
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="srscap2">…on mandatory review days</Label>
+          <Label htmlFor="srscap2">…on weekly review days</Label>
           <Input id="srscap2" type="number" min={0} max={100} disabled={!!s.timeBudget} value={s.srsReviewDayCap} onChange={(e) => setS({ ...s, srsReviewDayCap: Number(e.target.value) })} />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="overlap">Problems you already practiced (list overlaps)</Label>
+          <Label htmlFor="overlap">Questions you already practiced</Label>
           <Select id="overlap" value={s.overlapPolicy} onChange={(e) => setS({ ...s, overlapPolicy: e.target.value as PlanSettings["overlapPolicy"] })}>
-            <option value="skip_practiced">Skip — don&apos;t use new-question quota (recommended)</option>
-            <option value="include_all">Include — practice them again as new</option>
+            <option value="skip_practiced">Skip them (recommended)</option>
+            <option value="include_all">Practice them again as new</option>
           </Select>
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="carry">Unfinished new questions</Label>
           <Select id="carry" value={s.carryOverReducesNew ? "reduce" : "add"} onChange={(e) => setS({ ...s, carryOverReducesNew: e.target.value === "reduce" })}>
-            <option value="reduce">Carry over and reduce today&apos;s new pull (recommended)</option>
-            <option value="add">Carry over and still pull a full quota</option>
+            <option value="reduce">Count toward today&apos;s new questions (recommended)</option>
+            <option value="add">Add on top of today&apos;s new questions</option>
           </Select>
         </div>
       </div>
@@ -422,7 +422,7 @@ export function PlanSettingsForm({
                       onChange={(e) => setS({ ...s, listOrder: { ...s.listOrder, [slug]: e.target.value as ListOrderMode } })}
                     >
                       <option value="original">Original order</option>
-                      <option value="spread">Spread topics apart</option>
+                      <option value="spread">Mix topics</option>
                     </Select>
                   ) : null}
                   {active && listOrderMode(saved, slug) === "spread" ? (
@@ -448,9 +448,8 @@ export function PlanSettingsForm({
             );
           })}
         </ol>
-        <p className="text-xs text-subtle">The queue is built in this order. A problem in several lists appears once, at its first position. Excluding a list later does not remove problems already in the queue.</p>
         <p className="text-xs text-subtle">
-          <strong className="font-medium">Spread topics apart</strong> puts a list&apos;s upcoming questions in a random order where the next question is on a different topic from the last one, so the order doesn&apos;t hint at the technique. Questions already on a day or done don&apos;t move. Original order keeps the list&apos;s own grouping, good for learning one topic at a time.
+          New questions come from the lists in this order; a question in several lists comes once. <strong className="font-medium">Mix topics</strong> shuffles a list&apos;s upcoming questions so the order doesn&apos;t give the technique away; <strong className="font-medium">Original order</strong> keeps one topic at a time.
         </p>
       </fieldset>
 
@@ -465,7 +464,7 @@ export function PlanSettingsForm({
   );
 }
 
-/** A new random spread order for a list (only shown once "Spread topics apart" is saved). */
+/** A new random spread order for a list (only shown once "Mix topics" is saved). */
 function ReshuffleButton({ planId, slug, disabled }: { planId: number; slug: string; disabled: boolean }) {
   const { pending, run, error, ok } = useAction();
   return (

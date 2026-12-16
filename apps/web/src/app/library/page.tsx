@@ -37,7 +37,7 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Question library" description={`${rows.length} question${rows.length === 1 ? "" : "s"}${active ? " match" : ""}. One record per problem, however many lists contain it.`} />
+      <PageHeader title="Question library" description={`${rows.length} question${rows.length === 1 ? "" : "s"}${active ? " match" : ""}`} />
       <details className="rounded-lg bg-surface shadow-card px-4 py-3 text-sm" open={!lists.length}>
         <summary className="cursor-pointer font-medium">Import a question list</summary>
         <div className="mt-3 max-w-2xl">

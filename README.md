@@ -152,7 +152,7 @@ The first screen asks you to import a question list. There are three ways:
 
 Import more lists any time from **Question library → Import a question list**, then add them to your plan under **Study plan → List order**. Importing under the name of an existing list replaces that list's questions; if your plan already uses the list, new questions join the end of the queue. Importing a list only fills in problem details that are missing, and never touches your history.
 
-Each list in the plan can keep its **original order** (usually grouped by topic, good for learning one topic at a time) or **spread topics apart**: a random order in which the next question is on a different topic from the last whenever possible, so the order doesn't hint at the technique. Set it per list under **Study plan → List order**; a spread list also gets a **Reshuffle** button. The topics come from the list's section headings (lines starting with `#` in a pasted list).
+Each list in the plan can keep its **original order** (usually grouped by topic, good for learning one topic at a time) or **mix topics**: a random order in which the next question is on a different topic from the last whenever possible, so the order doesn't hint at the technique. Set it per list under **Study plan → List order**; a mixed list also gets a **Reshuffle** button. The topics come from the list's section headings (lines starting with `#` in a pasted list).
 
 ### Set up your plan
 
@@ -190,7 +190,7 @@ Everything lives in `data/leetcode-companion.db` (SQLite, WAL mode). Override th
 
 ### Backups and restore
 
-- **Backups.** Use **Settings → Back up database now** or `npm run db:backup`. A backup is also taken automatically before every schema migration, JSON import and restore, before an update re-derives review dates under new rules, and before deleting a session or submission. `npm run db:backup` copies the database as it is, without applying pending migrations.
+- **Backups.** Use **Settings → Back up now** or `npm run db:backup`. A backup is also taken automatically before every schema migration, JSON import and restore, before an update re-derives review dates under new rules, and before deleting a session or submission. `npm run db:backup` copies the database as it is, without applying pending migrations.
 - **Cleanup.** **Settings** shows how much space backups take and can delete old automatic ones, keeping the newest 20.
 - **Restore.** Stop the dashboard, run `npm run db:restore` with no argument to list backups, then run `npm run db:restore -- data/backups/<file>.db`.
 - **JSON export/import.** Use **Settings → Export JSON** (or `npm run db:export`). Problems are referenced by slug, so an export works in any installation. Import *merges* and never overwrites:

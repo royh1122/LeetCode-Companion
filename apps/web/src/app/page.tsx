@@ -321,7 +321,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         <Card className="flex items-center gap-2.5 px-4 py-3 text-sm">
           <AlertTriangle className="size-4 shrink-0 text-warn" />
           <span>
-            Today&apos;s mandatory reviews alone are about {v.time.mandatory} minutes, over your {v.time.minutes}-minute budget. They stay on the list; nothing else was added beyond your minimum of new questions.
+            Today&apos;s weekly reviews alone take about {v.time.mandatory} minutes, more than your {v.time.minutes}. They stay on the list; nothing else was added beyond your minimum of new questions.
           </span>
         </Card>
       ) : null}
@@ -372,7 +372,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
             <Section
               id="new-questions"
               title="New questions"
-              description="First encounters from your plan queue, plus anything you added."
+              description="From your plan, plus anything you added."
               items={sections.newQuestions}
               today={v.today}
               showPatterns={showPatterns}
@@ -398,8 +398,8 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         title="Reviews"
         description={
           v.time
-            ? "Weekly reviews of this week's questions, then spaced reviews due today, weakest and most overdue first, as many as fit your minutes."
-            : "Weekly reviews of this week's questions, then spaced reviews due today, weakest and most overdue first (capped per day)."
+            ? "This week's questions first, then other questions due back, as many as fit your minutes."
+            : "This week's questions first, then other questions due back, weakest first."
         }
         items={reviews}
         today={v.today}

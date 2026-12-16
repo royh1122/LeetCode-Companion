@@ -18,11 +18,11 @@ export default function ReviewsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Review queue"
-        description="Everything due for spaced repetition, ranked by how overdue it is relative to its interval and how weak your last attempt was."
+        description="Questions due back for review, most urgent first."
         actions={<PullMore available={notScheduled} />}
       />
       <Card>
-        <CardHeader title={`Due now (${q.dueNow.length})`} description={`${notScheduled} not yet on today's list. Today's list is limited — pull more if you have time.`} />
+        <CardHeader title={`Due now (${q.dueNow.length})`} description={`${notScheduled} not on today's list yet. Have time? Pull more.`} />
         {q.dueNow.length ? (
           <ul className="divide-y divide-border">
             {q.dueNow.map((r) => (
@@ -45,7 +45,7 @@ export default function ReviewsPage() {
                     <span>· interval {r.due.intervalDays}d</span>
                     {r.due.lapses ? <span>· {r.due.lapses} lapse(s)</span> : null}
                     {r.openAssignment ? <Badge tone="info">On list: {ASSIGNMENT_TYPE_LABEL[r.openAssignment.type]}</Badge> : null}
-                    {!r.openAssignment && r.waitsForWeekend ? <Badge tone="outline">Covered by this week&apos;s review day</Badge> : null}
+                    {!r.openAssignment && r.waitsForWeekend ? <Badge tone="outline">In this week&apos;s weekly review</Badge> : null}
                   </div>
                 </div>
                 <OutcomeBadge o={r.due.lastOutcome} />
@@ -62,7 +62,7 @@ export default function ReviewsPage() {
       <Card>
         <CardHeader
           title="Coming up (next 14 days)"
-          description={`${q.earlyAvailable.length} due in the next 2 days can be done early. The next interval then counts from the day you do it. This week's new questions wait for the weekend review instead.`}
+          description={`${q.earlyAvailable.length} due in the next 2 days can be done early. This week's new questions wait for the weekly review.`}
           actions={<PullEarly available={q.earlyAvailable.length} />}
         />
         {q.upcoming.length ? (

@@ -46,8 +46,8 @@ export function AnalyticsCharts({ weekly, snapshots, budgetOn = false }: Pick<An
         }
         note={
           budgetOn
-            ? "Sum of session durations (manual > extension active estimate > wall clock) vs. the week's time budget (your current daily minutes)."
-            : "Sum of session durations (manual > extension active estimate > wall clock)."
+            ? "Time spent in sessions vs. the week's planned minutes."
+            : "Time spent in sessions."
         }
       />
       <LineSeries
@@ -57,7 +57,7 @@ export function AnalyticsCharts({ weekly, snapshots, budgetOn = false }: Pick<An
         note="Only sessions where an Accepted submission was captured."
       />
       <LineSeries title="Independent solve rate" data={w} series={[{ key: "independentPct", name: "Independent", color: "var(--series-1)" }]} yDomain={[0, 100]} yFormat={pct} note="Share of sessions rated Easy or Independent." />
-      <LineSeries title="Plan adherence" data={w} series={[{ key: "adherencePct", name: "Completed / assigned", color: "var(--series-1)" }]} yDomain={[0, 100]} yFormat={pct} note="New + mandatory review assignments completed, counting only days that have passed." />
+      <LineSeries title="Plan adherence" data={w} series={[{ key: "adherencePct", name: "Completed / assigned", color: "var(--series-1)" }]} yDomain={[0, 100]} yFormat={pct} note="Share of the new questions and weekly reviews planned for past days that you finished." />
       <BarSeries
         title={budgetOn ? "New questions vs. weekly maximum" : "Weekly new-question target"}
         data={w}
@@ -67,8 +67,8 @@ export function AnalyticsCharts({ weekly, snapshots, budgetOn = false }: Pick<An
         ]}
         note={
           budgetOn
-            ? "New questions finished each week vs. the most the plan allows (your current daily amounts). With the time budget, review-heavy weeks take fewer new questions on purpose, so being under the maximum is expected."
-            : "New questions finished each week vs. the weekly target (your current daily amounts). Unlike adherence, this shows days you missed."
+            ? "New questions finished vs. the most the plan allows. Review-heavy weeks take fewer on purpose."
+            : "New questions finished vs. the weekly target."
         }
       />
       {snaps.length ? (
@@ -79,7 +79,6 @@ export function AnalyticsCharts({ weekly, snapshots, budgetOn = false }: Pick<An
             { key: "due", name: "Due", color: "var(--series-1)" },
             { key: "overdue", name: "Overdue", color: "var(--series-3)" },
           ]}
-          note="Daily snapshot taken the first time the dashboard is opened each day."
         />
       ) : null}
       {snaps.length ? <BarSeries title="Mastery progression (practiced problems)" data={snaps} stacked series={MASTERY_SERIES} /> : null}

@@ -41,7 +41,7 @@ export default async function SettingsPage() {
       <Card id="extension">
         <CardHeader
           title="Browser extension & devices"
-          description="The extension observes your own LeetCode activity and syncs it here. Each browser is paired separately and can be removed on its own; nothing is sent anywhere else."
+          description="The extension sends your LeetCode submissions and timing here, and nowhere else. Pair each browser once."
           actions={seen ? <Badge tone={Date.now() - seen.at < 5 * 60_000 ? "good" : "neutral"}>Last seen {relativeTime(seen.at)}</Badge> : <Badge tone="neutral">Never connected</Badge>}
         />
         <div className="space-y-3 p-4 text-sm">
@@ -93,7 +93,7 @@ export default async function SettingsPage() {
       </Card>
 
       <Card>
-        <CardHeader title="Your data" description="Everything is stored locally in SQLite. Imports merge and never overwrite existing history." />
+        <CardHeader title="Your data" description="Stored on this computer. Importing adds to your history and never overwrites it." />
         <div className="space-y-4 p-4 text-sm">
           <DataControls />
           <div className="text-xs text-muted">
@@ -127,7 +127,7 @@ export default async function SettingsPage() {
       </Card>
 
       <Card>
-        <CardHeader title={`Unlinked submissions (${unattributed.length})`} description="Captured submissions whose session couldn't be determined with confidence. Link them from the question page." />
+        <CardHeader title={`Unlinked submissions (${unattributed.length})`} description="Submissions the extension couldn't match to a session. Link them from the question page." />
         {unattributed.length ? (
           <ul className="divide-y divide-border text-xs">
             {unattributed.slice(0, 30).map(({ submission: s, problem: p }) => (
@@ -146,7 +146,7 @@ export default async function SettingsPage() {
       </Card>
 
       <Card>
-        <CardHeader title="Sync log" description="The most recent events received from the extension (code is not duplicated here)." />
+        <CardHeader title="Sync log" description="Recent events from the extension." />
         {events.length ? (
           <ul className="divide-y divide-border font-mono text-[11px]">
             {events.map((e) => (

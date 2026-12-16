@@ -85,7 +85,7 @@ export function GeneralSettingsForm({ settings, timeZones }: { settings: AppSett
     >
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="space-y-1">
-          <Label htmlFor="tz">Time zone (study days follow this calendar)</Label>
+          <Label htmlFor="tz">Time zone</Label>
           <Select id="tz" value={s.timeZone} onChange={(e) => setS({ ...s, timeZone: e.target.value })}>
             {/* A zone the server's list spells differently (e.g. Asia/Kolkata vs Asia/Calcutta) still shows. */}
             {timeZones.some((g) => g.zones.some((z) => z.id === s.timeZone)) ? null : <option value={s.timeZone}>{s.timeZone}</option>}
@@ -102,17 +102,17 @@ export function GeneralSettingsForm({ settings, timeZones }: { settings: AppSett
           <BrowserTimeZone current={s.timeZone} onUse={(tz) => setS({ ...s, timeZone: tz })} />
         </div>
         <div className="space-y-1">
-          <Label htmlFor="idle">Idle threshold (seconds without input)</Label>
+          <Label htmlFor="idle">Stop the active timer after (seconds idle)</Label>
           <Input id="idle" type="number" min={30} max={3600} value={s.idleThresholdSec} onChange={(e) => setS({ ...s, idleThresholdSec: num(e.target.value) })} />
         </div>
         <div className="space-y-1">
-          <Label htmlFor="stale">Flag sessions as interrupted after (hours)</Label>
+          <Label htmlFor="stale">Mark an open session interrupted after (hours)</Label>
           <Input id="stale" type="number" min={1} max={168} value={s.staleSessionHours} onChange={(e) => setS({ ...s, staleSessionHours: num(e.target.value) })} />
         </div>
       </div>
 
       <fieldset className="space-y-2">
-        <legend className="text-xs font-medium text-muted">Spaced repetition — first interval per outcome (days)</legend>
+        <legend className="text-xs font-medium text-muted">Spaced reviews: days until the first review, by how it went</legend>
         <div className="grid grid-cols-5 gap-2">
           {(["failed", "hints", "struggled", "independent", "easy"] as const).map((k) => (
             <div key={k} className="space-y-1">
@@ -125,37 +125,37 @@ export function GeneralSettingsForm({ settings, timeZones }: { settings: AppSett
         </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <div className="space-y-1">
-            <Label htmlFor="im">Independent growth ×</Label>
+            <Label htmlFor="im">Gap × after Independent</Label>
             <Input id="im" type="number" step="0.1" min={1} max={5} value={s.srs.independentMultiplier} onChange={(e) => setS({ ...s, srs: { ...s.srs, independentMultiplier: num(e.target.value) } })} />
           </div>
           <div className="space-y-1">
-            <Label htmlFor="em">Easy growth ×</Label>
+            <Label htmlFor="em">Gap × after Easy</Label>
             <Input id="em" type="number" step="0.1" min={1} max={6} value={s.srs.easyMultiplier} onChange={(e) => setS({ ...s, srs: { ...s.srs, easyMultiplier: num(e.target.value) } })} />
           </div>
           <div className="space-y-1">
-            <Label htmlFor="sf">Struggled shrink ×</Label>
+            <Label htmlFor="sf">Gap × after Struggled</Label>
             <Input id="sf" type="number" step="0.1" min={0.1} max={1} value={s.srs.struggledFactor} onChange={(e) => setS({ ...s, srs: { ...s.srs, struggledFactor: num(e.target.value) } })} />
           </div>
           <div className="space-y-1">
-            <Label htmlFor="mx">Max interval (days)</Label>
+            <Label htmlFor="mx">Longest gap (days)</Label>
             <Input id="mx" type="number" min={7} max={3650} value={s.srs.maxIntervalDays} onChange={(e) => setS({ ...s, srs: { ...s.srs, maxIntervalDays: num(e.target.value) } })} />
           </div>
         </div>
-        <p className="text-[11px] text-subtle">After repeated independent solves the interval multiplies (7 → 14 → 28 …). A failure resets the interval, not your history. Changes apply to future sessions and to any recomputation.</p>
+        <p className="text-[11px] text-subtle">Each solve multiplies the gap to the next review (7 → 14 → 28 … days). A failure starts it over; your history stays.</p>
       </fieldset>
 
       <fieldset className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-        <legend className="mb-2 text-xs font-medium text-muted">Mastery rule</legend>
+        <legend className="mb-2 text-xs font-medium text-muted">When a question counts as mastered</legend>
         <div className="space-y-1">
-          <Label htmlFor="ms">Independent solves in a row</Label>
+          <Label htmlFor="ms">Solves in a row without help</Label>
           <Input id="ms" type="number" min={1} max={10} value={s.mastery.masteryStreak} onChange={(e) => setS({ ...s, mastery: { ...s.mastery, masteryStreak: num(e.target.value) } })} />
         </div>
         <div className="space-y-1">
-          <Label htmlFor="mg">…last one after a gap of (days)</Label>
+          <Label htmlFor="mg">…the last one at least (days) later</Label>
           <Input id="mg" type="number" min={0} max={365} value={s.mastery.masteryMinGapDays} onChange={(e) => setS({ ...s, mastery: { ...s.mastery, masteryMinGapDays: num(e.target.value) } })} />
         </div>
         <div className="space-y-1">
-          <Label htmlFor="og">Overdue grace (days) before &quot;Needs review&quot;</Label>
+          <Label htmlFor="og">Days overdue before &quot;Needs review&quot;</Label>
           <Input id="og" type="number" min={0} max={60} value={s.mastery.overdueGraceDays} onChange={(e) => setS({ ...s, mastery: { ...s.mastery, overdueGraceDays: num(e.target.value) } })} />
         </div>
       </fieldset>
@@ -164,7 +164,7 @@ export function GeneralSettingsForm({ settings, timeZones }: { settings: AppSett
         <input type="checkbox" checked={s.showPatterns} onChange={(e) => setS({ ...s, showPatterns: e.target.checked })} className="mt-0.5 size-4 accent-[var(--accent)]" />
         <span>
           Show patterns in question lists
-          <span className="block text-xs text-muted">Today, Study plan, Review queue and Library. Off by default, because the pattern hints at the approach. Problem pages hide them behind a click when this is off.</span>
+          <span className="block text-xs text-muted">Off by default, because a pattern hints at the approach. When off, problem pages keep them one click away.</span>
         </span>
       </label>
 
@@ -218,7 +218,7 @@ export function DataControls() {
             })
           }
         >
-          Back up database now
+          Back up now
         </Button>
       </div>
       {msg ? <p className="text-xs text-muted">{msg}</p> : null}

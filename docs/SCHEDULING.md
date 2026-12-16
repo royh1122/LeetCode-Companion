@@ -5,7 +5,7 @@ The scheduler is a set of pure functions in `packages/scheduler`: `planDay`, `co
 ## Concepts
 
 - **Plan queue.** An ordered list of problems the plan will introduce as *new*. It is built from the plan's lists in the order you set and de-duplicated by problem, so each problem appears once, at its first position.
-- **Question order per list.** Each list in a plan is in **original order** (the list's own, usually grouped by topic) or **spread topics apart**: a random order in which the next question is on a different topic from the one before, whenever the list allows it, so the order doesn't hint at the technique. A topic is the list's section heading; related sections count as one (any tree section, any graph section, any DP section). Changing the setting rearranges only that list's waiting questions, within the queue places they already hold: questions on a day, done, skipped or added by hand stay put, and so do other lists'. Questions added to a spread list later are spread as they arrive. Hand-made changes afterwards can put two same-topic questions together; that is allowed.
+- **Question order per list.** Each list in a plan is in **original order** (the list's own, usually grouped by topic) or **mix topics** (stored as `spread`): a random order in which the next question is on a different topic from the one before, whenever the list allows it, so the order doesn't hint at the technique. A topic is the list's section heading; related sections count as one (any tree section, any graph section, any DP section). Changing the setting rearranges only that list's waiting questions, within the queue places they already hold: questions on a day, done, skipped or added by hand stay put, and so do other lists'. Questions added to a spread list later are spread as they arrive. Hand-made changes afterwards can put two same-topic questions together; that is allowed.
 - **Assignment.** A planned task for a date (`new`, `weekend_review`, `srs_review` or `manual`). An assignment is *not* a practice session; it only completes when a session for that problem is finished. A date passing doesn't complete it.
 - **Session.** An actual sitting. Starting practice on a problem with an open assignment due today or earlier links the two automatically.
 - **Study days.** These are local calendar dates in the configured time zone. Weeks run Monday through Sunday. Timestamps are stored in UTC milliseconds.
@@ -61,7 +61,7 @@ A new plan is set up from four plain choices; they only fill in the settings abo
 | By minutes | Time budget on, the chosen minutes on every day; up to 5 new questions on study days |
 | Weekly review: yes | Review days on the weekend days without new questions (Sat 12 + Sun rest when both; just Sunday if both are study days) |
 | Weekly review: no | No review days |
-| Mixed topics | Every list set to spread topics apart |
+| Mixed topics | Every list set to mix topics |
 
 Everything else keeps its default (spaced reviews per day 5, 3 on review days; overlap and carry-over policies as above).
 
@@ -75,7 +75,7 @@ Everything else keeps its default (spaced reviews per day 5, 3 on review days; o
 
 ## Daily time budget (optional)
 
-Off by default. When it's on (Study plan → Daily time budget), each day is filled by **estimated minutes** instead of fixed counts. The minutes are set per weekday (suggested: 90 on weekdays, 120 at weekends).
+Off by default. When it's on (Study plan → **Plan by minutes instead of question count**), each day is filled by **estimated minutes** instead of fixed counts. The minutes are set per weekday (suggested: 90 on weekdays, 120 at weekends).
 
 - **Order of a day.** These rules replace the review caps, which are kept but not used while the budget is on.
   1. Mandatory cohort reviews are always placed, even past the budget. They use up its minutes.
@@ -110,7 +110,7 @@ Both are kept. On the dashboard they share one **Reviews** card, weekly reviews 
 - **Pause plan.** Nothing is allocated automatically. The review backlog stays visible.
 - **Reschedule.** A new or mandatory task moves to the chosen date (today or later). A new question moved onto a day takes one of that day's slots instead of adding to it. An SRS task instead postpones the problem's next-review date, to a later day (it is already due today), and not while its session is in progress. A question started early with **Start one now** keeps counting toward the day it was taken from when moved. A postponement is kept until a session that ended after it was set; logging an older attempt leaves it in place.
 - **Reorder queue.** Move items top, up, down or bottom; remove them; or add any problem by URL or slug, at the front or end, or to today as new.
-- **Reshuffle.** A list set to spread topics apart can be given a new random order (Study plan → List order). Like switching the setting, it rearranges all of that list's waiting questions, including ones you moved by hand.
+- **Reshuffle.** A list set to mix topics can be given a new random order (Study plan → List order). Like switching the setting, it rearranges all of that list's waiting questions, including ones you moved by hand.
 
 ## Spaced repetition
 

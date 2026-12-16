@@ -81,8 +81,8 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
             title="Next 14 days"
             description={
               upcoming.budgetOn
-                ? "Time budget on: how many new questions a day gets depends on the reviews due that day, so only each day's minutes and maximum are shown. Busy day ahead? Give it fewer minutes or skip it."
-                : "Projection — new questions are only assigned on the day itself. Busy day ahead? Make it light or skip it."
+                ? "Each day's minutes and the most new questions it can get (reviews come first). Busy day? Give it fewer minutes or skip it."
+                : "A forecast: new questions are assigned on the day itself. Busy day? Make it light or skip it."
             }
           />
           <ul className="divide-y divide-border text-xs">
@@ -96,13 +96,13 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
                     {day.budget ? <Badge tone={day.budget.lightMinutes != null ? "outline" : "neutral"}>{day.budget.lightMinutes != null ? `Light · ${day.budget.minutes} min` : `${day.budget.minutes} min`}</Badge> : null}
                     {day.budget && day.budget.ceiling > 0 ? <Badge tone="info">up to {day.budget.ceiling} new</Badge> : null}
                     {day.newProblems.length ? <Badge tone="info">{day.newProblems.length} new</Badge> : null}
-                    {day.mandatoryReviews ? <Badge tone="neutral">≤{day.mandatoryReviews} mandatory</Badge> : null}
-                    {day.srsDue ? <Badge tone="neutral">{day.srsDue} SRS due</Badge> : null}
+                    {day.mandatoryReviews ? <Badge tone="neutral">≤{day.mandatoryReviews} weekly review</Badge> : null}
+                    {day.srsDue ? <Badge tone="neutral">{day.srsDue} spaced due</Badge> : null}
                   </span>
                 </div>
                 {day.newProblems.length ? <div className="mt-1 truncate text-muted">{day.newProblems.map((p) => p.title).join(" · ")}</div> : null}
                 {day.lightNew != null && day.srsDue ? <div className="mt-1 text-subtle">Reviews aren&apos;t picked on a light day; they stay due.</div> : null}
-                {day.inactiveLight ? <div className="mt-1 text-subtle">A light day set {upcoming.budgetOn ? "by count" : "in minutes"} is kept but does nothing while the time budget is {upcoming.budgetOn ? "on" : "off"}.</div> : null}
+                {day.inactiveLight ? <div className="mt-1 text-subtle">A light day set {upcoming.budgetOn ? "by count" : "in minutes"} has no effect while you plan by {upcoming.budgetOn ? "minutes" : "count"}.</div> : null}
                 {plan.status === "active" && !day.reviewDay && ((day.budget ? day.budget.base > 0 : day.quota > 0) || day.skipped || day.lightNew != null || day.budget?.lightMinutes != null) ? (
                   <div className="mt-1.5 flex justify-end">
                     <DayModeControls
@@ -166,23 +166,6 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
             </li>
           ))}
           {!shown.length ? <li className="px-4 py-6 text-center text-xs text-muted">Nothing here.</li> : null}
-        </ul>
-      </Card>
-
-      <Card className="p-4 text-xs leading-relaxed text-muted">
-        <h2 className="mb-2 text-sm font-semibold text-fg">How scheduling works</h2>
-        <ul className="list-disc space-y-1 pl-4">
-          <li>New questions are pulled from the top of the queue on each study day, once per day. Your place only advances when questions are actually assigned.</li>
-          <li>The week (Monday–Sunday) has a target: the sum of the daily amounts. &quot;Do more today&quot; on the dashboard takes the next questions now: it first makes up a day you missed this week, then takes from the nearest upcoming study day, so that day gets lighter. It never takes from next week, and stops at the weekly target.</li>
-          <li>A busy day ahead can be made light (fewer new questions, no automatic reviews) or skipped, in the calendar above. Review days can&apos;t, because their mandatory reviews would move onto Monday. Reviews not picked on a light day stay due and count as overdue the next day; nothing is postponed silently.</li>
-          <li>Unfinished new questions carry over. With the recommended policy, carried-over questions (and questions rescheduled onto a day) take that day&apos;s slots, so the list never grows past one day&apos;s quota. Skipping a question returns it to the queue and leaves the week one short.</li>
-          <li>Skipping a day returns that day&apos;s unstarted new questions to the queue — nothing is lost.</li>
-          <li>Mandatory reviews cover the questions you completed earlier in the same week. If you miss Saturday, Sunday includes Saturday&apos;s share.</li>
-          <li>
-            With the daily time budget on, each day is filled by estimated minutes: mandatory reviews first (always), then due spaced-repetition reviews, then new questions with the time left, at least your minimum of new questions on a normal day. Estimates come from your own timed sessions: your median first attempt for a new question, and your median review after a similar result for a review. &quot;I have more time&quot; on the dashboard adds what fits in the minutes you pick.
-          </li>
-          <li>Spaced-repetition reviews are picked daily (capped), weakest and most overdue first. Unfinished picks expire at midnight and are re-ranked — the review stays due. Questions in this week&apos;s cohort wait for the mandatory review instead of getting an extra one.</li>
-          <li>A problem never gets two open tasks at once. Problems already practiced (e.g. from an earlier list) don&apos;t consume new-question quota in later lists unless you choose &quot;Practice as new&quot;.</li>
         </ul>
       </Card>
     </div>
