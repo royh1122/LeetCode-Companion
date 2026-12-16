@@ -69,18 +69,9 @@ import {
   defaultDbPath,
   type Db,
 } from "../src";
-import { at, freshDb, TZ } from "./helpers";
+import { at, freshDb, solveAll, TZ } from "./helpers";
 
 const MON = "2026-11-09";
-
-function solveAll(db: ReturnType<typeof freshDb>, items: { assignment: { id: number }; problem: { id: number } }[], date: string, outcome: Outcome = "independent") {
-  let minute = 0;
-  for (const it of items) {
-    const { session } = startSession(db, { problemId: it.problem.id, assignmentId: it.assignment.id, origin: "dashboard", startedAt: at(date, 10, minute) }, at(date, 10, minute));
-    finishSession(db, session.id, { outcome, hintsUsed: false }, at(date, 10, minute + 5));
-    minute += 6;
-  }
-}
 
 describe("seed / problem identity", () => {
   it("imports both lists with correct membership, order and overlap de-duplication", () => {

@@ -337,7 +337,7 @@ async function main() {
     if (done.outcome !== "independent" || !done.notes.includes("complements")) throw new Error(`unexpected finish ${JSON.stringify(done)}`);
     step(`finished from side panel: outcome=${done.outcome}, next review ${done.next_review_date}, active≈${Math.round((done.active_ms ?? 0) / 1000)}s`);
     await dash.goto(`${BASE}/`);
-    await expect(dash.locator("li", { hasText: problemTitle }).locator(".line-through")).toBeVisible({ timeout: 10000 });
+    await expect(dash.locator("li", { hasText: problemTitle }).getByText("(done)")).toBeAttached({ timeout: 10000 });
     step("dashboard Today shows the question completed");
 
     // ---- Opening LeetCode directly (no dashboard): offer → start from panel ----

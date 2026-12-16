@@ -13,7 +13,7 @@ import { DeleteSessionButton, EditSessionForm, LogPastAttempt, PatternsEditor, S
 import { LinkSubmission, SubmissionList } from "@/components/session";
 import { Badge, Card, CardHeader, EmptyState, buttonVariants } from "@/components/ui";
 import { db } from "@/lib/server";
-import { formatDateTime } from "@/lib/utils";
+import { editSessionProps, formatDateTime } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -204,19 +204,7 @@ export default async function ProblemPage({ params }: { params: Promise<{ slug: 
                               </Link>
                             ) : (
                               <>
-                                <EditSessionForm
-                                  id={s.id}
-                                  notes={s.notes ?? ""}
-                                  struggles={s.struggles ?? ""}
-                                  mistakes={s.mistakes ?? ""}
-                                  takeaway={s.takeaway ?? ""}
-                                  timeComplexity={s.timeComplexity ?? ""}
-                                  spaceComplexity={s.spaceComplexity ?? ""}
-                                  durationMin={s.durationOverrideMs != null ? Math.round(s.durationOverrideMs / 60_000) : null}
-                                  outcome={s.outcome}
-                                  hintsUsed={s.hintsUsed}
-                                  difficultyRating={s.difficultyRating}
-                                />
+                                <EditSessionForm {...editSessionProps(s)} />
                                 <span className="ml-auto self-start">
                                   <DeleteSessionButton id={s.id} submissionCount={s.submissions.length} />
                                 </span>

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { interpret } from "../src/lib/intercept";
 import { reviewText } from "../src/lib/review-text";
 import * as F from "./fixtures";
-import { setup } from "./helpers";
+import { drain, setup } from "./helpers";
 
 describe("Copy for review text", () => {
   const problem = { slug: "two-sum", title: "Two Sum", frontendId: "1" };
@@ -60,7 +60,7 @@ describe("last code kept for Copy for review", () => {
     const { sessionId } = await env.ctl.startSession(1);
     await env.ctl.onIntercepted(1, interpret("POST", "https://leetcode.com/problems/two-sum/submit/", F.SUBMIT_BODY, F.SUBMIT_RESPONSE)!);
     await env.ctl.onIntercepted(1, interpret("GET", "https://leetcode.com/submissions/detail/1234567890/check/", null, F.CHECK_ACCEPTED)!);
-    for (let i = 0; i < 10 && ((await env.local.get<unknown[]>("queue")) ?? []).length; i++) await env.ctl.flush();
+    await drain(env);
     expect(await env.local.get<unknown[]>("queue")).toEqual([]);
     expect(await env.ctl.lastCode(sessionId!)).toMatchObject({ platformId: "1234567890", kind: "submit", lang: "python3", code: expect.stringContaining("twoSum") });
     const panel = await env.ctl.panelState(1);

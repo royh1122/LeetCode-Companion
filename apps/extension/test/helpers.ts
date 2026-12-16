@@ -8,7 +8,6 @@ export function fakeApi(opts: { online?: boolean; context?: Partial<ExtensionCon
   const seenIds = new Set<string>();
   const state = {
     online: opts.online ?? true,
-    failNext: false,
     serverSessions: {} as Record<string, ExtensionSessionState>,
     contextOverride: null as Partial<ExtensionContext> | null,
     poison: null as string | null,
@@ -98,4 +97,9 @@ export function setup(o: Parameters<typeof fakeApi>[0] & { queueMaxChars?: numbe
   const mk = () =>
     new Controller({ local, ephemeral, api: fa.api, now: () => t, uuid: () => `00000000-0000-4000-8000-${String(++n).padStart(12, "0")}`, queueMaxChars: o.queueMaxChars });
   return { ...fa, local, ephemeral, mk, ctl: mk(), advance: (ms: number) => (t += ms), now: () => t };
+}
+
+/** Flush until the queue is empty (each flush sends one batch), at most 10 times. */
+export async function drain(env: ReturnType<typeof setup>) {
+  for (let i = 0; i < 10 && ((await env.local.get<unknown[]>("queue")) ?? []).length; i++) await env.ctl.flush();
 }

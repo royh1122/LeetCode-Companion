@@ -30,7 +30,7 @@ async function main() {
     if (await page.getByText("Set up your study plan").isVisible()) await page.getByRole("button", { name: "Start my plan" }).click();
     await expect(page.getByRole("heading", { name: "Today's questions" })).toBeVisible({ timeout: 3000 });
   }).toPass({ timeout: 30000 });
-  const newSection = page.locator("div.rounded-lg", { has: page.getByRole("heading", { name: /New questions/ }) });
+  const newSection = page.locator("#new-questions");
   const rows = newSection.locator("li");
   const count = await rows.count();
   console.log(`today: ${count} new question rows`);
@@ -67,7 +67,7 @@ async function main() {
   await page.waitForURL(new RegExp(`^${BASE}/\\?finished=`));
   // Today says what was scheduled.
   await expect(page.getByRole("status").filter({ hasText: `Finished ${firstTitle}` })).toContainText(/Struggled · next review/, { timeout: 10000 });
-  await expect(newSection.locator("li", { hasText: firstTitle! }).locator(".line-through")).toBeVisible({ timeout: 10000 });
+  await expect(newSection.locator("li", { hasText: firstTitle! }).getByText("(done)")).toBeAttached({ timeout: 10000 });
   console.log("finished session; today progress updated");
 
   // 5. Detail page shows the session, notes and submission
@@ -79,19 +79,17 @@ async function main() {
   await shot(page, "03-problem");
 
   // 6. Other pages render
-  for (const p of ["/reviews", "/plan", "/library?q=two", "/history", "/analytics", "/settings"]) {
+  // /plan comes last: step 7 continues on it.
+  for (const p of ["/reviews", "/library?q=two", "/history", "/analytics", "/settings", "/plan"]) {
     const r = await page.goto(BASE + p);
     if (!r?.ok()) throw new Error(`${p} → ${r?.status()}`);
+    // networkidle also covers step 7: a click before the page is interactive (dev server) is lost.
     await page.waitForLoadState("networkidle");
     await shot(page, `page${p.replace(/[^a-z]+/g, "-")}`);
+    if (p === "/history") await expect(page.getByRole("link", { name: firstTitle! }).first()).toBeVisible();
   }
-  await page.goto(`${BASE}/history`);
-  await expect(page.getByRole("link", { name: firstTitle! }).first()).toBeVisible();
 
-  // 7. Changing schedule settings
-  await page.goto(`${BASE}/plan`);
-  // A click before the page is interactive (dev server) is lost: wait, and retry the save if so.
-  await page.waitForLoadState("networkidle");
+  // 7. Changing schedule settings (on /plan); retry the save if the first click was lost.
   await expect(async () => {
     await page.getByLabel("New questions on Mon").fill("4");
     await page.getByRole("button", { name: "Save plan settings" }).click();

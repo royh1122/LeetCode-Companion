@@ -4,13 +4,10 @@ import { httpApi, type ApiConfig } from "../src/lib/api";
 import type { LocalSession } from "../src/lib/controller";
 import { CONTENT_SCRIPT_MESSAGES, isAllowedMessage } from "../src/lib/gate";
 import type { BgRequest } from "../src/lib/messages";
-import { setup } from "./helpers";
+import { drain, setup } from "./helpers";
 
 type Env = ReturnType<typeof setup>;
 
-const drain = async (env: Env) => {
-  for (let i = 0; i < 10 && ((await env.local.get<unknown[]>("queue")) ?? []).length; i++) await env.ctl.flush();
-};
 /** A paired controller with one tab on `slug` and a started session, all synced to the fake dashboard. */
 async function started(env: Env, tabId = 1, slug = "two-sum") {
   await env.ctl.setConfig({ token: "t" });

@@ -8,10 +8,13 @@ const MIN = 60_000;
 const near = (actualMs: number, iso: string) => expect(new Date(actualMs).toISOString()).toBe(iso);
 
 describe("localDateBounds", () => {
-  it("is 24 h on a normal day (Toronto, EST)", () => {
+  // Exact to the millisecond: the start was once 1 s after midnight (the search stopped at 1 s and
+  // rounded up), so a session in the first second of a day fell outside its own day.
+  it("is 24 h on a normal day, starting exactly at midnight where the day before ends (Toronto, EST)", () => {
     const b = localDateBounds("2026-01-15", "America/Toronto");
     near(b.start, "2026-01-15T05:00:00.000Z");
     expect(b.end - b.start).toBe(24 * H);
+    expect(localDateBounds("2026-01-14", "America/Toronto").end).toBe(b.start);
   });
 
   it("is 23 h on the spring-forward day (Toronto 2026-03-08)", () => {
@@ -36,16 +39,6 @@ describe("localDateBounds", () => {
     near(localDateBounds("2026-03-08", "Asia/Tokyo").start, "2026-03-07T15:00:00.000Z");
   });
 
-  // Was 1 s after midnight (the search stopped at 1 s and rounded up): a session in the first
-  // second of a day fell outside its own day.
-  it("an instant in the first second of a day belongs to that day", () => {
-    const b = localDateBounds("2026-01-15", "America/Toronto");
-    expect(new Date(b.start).toISOString()).toBe("2026-01-15T05:00:00.000Z");
-    const prev = localDateBounds("2026-01-14", "America/Toronto");
-    expect(prev.end).toBe(b.start);
-    expect(b.start <= Date.parse("2026-01-15T05:00:00.500Z")).toBe(true);
-  });
-
   it("consecutive days tile with no gap or overlap across DST", () => {
     const a = localDateBounds("2026-03-07", "America/Toronto");
     const b = localDateBounds("2026-03-08", "America/Toronto");
@@ -66,9 +59,6 @@ describe("elapsedMs", () => {
   });
   it("subtracts one finished pause", () => {
     expect(elapsedMs({ ...base, endedAt: base.startedAt + 30 * MIN, pausedMs: 10 * MIN }, 0)).toBe(20 * MIN);
-  });
-  it("subtracts several pauses (accumulated in pausedMs)", () => {
-    expect(elapsedMs({ ...base, endedAt: base.startedAt + 60 * MIN, pausedMs: 5 * MIN + 7 * MIN + 3 * MIN }, 0)).toBe(45 * MIN);
   });
   it("excludes a still-open pause up to now", () => {
     const s = { ...base, pausedMs: 4 * MIN, pausedAt: base.startedAt + 20 * MIN };

@@ -596,18 +596,17 @@ export class Controller {
       // a submit/run must be for the problem open in this tab, and a verdict must answer a submit/run we saw.
       if ((m.type === "submit" || m.type === "run") && m.slug !== t?.slug) return;
       if (m.type === "check" && !checks[m.id]) return;
-      const slug = m.type === "check" ? checks[m.id]!.problem.slug : m.slug;
-      // The session the tab is bound to — only if it is for this exact problem and open.
-      const bound = t?.mode === "bound" && t.sessionId && t.slug === slug ? sessions[t.sessionId] : undefined;
-      const sessionId = bound && (bound.status === "in_progress" || bound.status === "paused") ? bound.id : null;
-      const problem: ProblemHint = {
-        slug,
-        title: t?.slug === slug ? (t.context?.problem?.title ?? t.title) : null,
-        frontendId: t?.slug === slug ? (t.context?.problem?.frontendId ?? t.frontendId) : null,
-        questionId: m.type !== "check" ? m.questionId : (m.result.questionId ?? null),
-      };
 
       if (m.type === "submit" || m.type === "run") {
+        // The session the tab is bound to — only if it is open (the tab is on this problem, checked above).
+        const bound = t?.mode === "bound" && t.sessionId ? sessions[t.sessionId] : undefined;
+        const sessionId = bound && (bound.status === "in_progress" || bound.status === "paused") ? bound.id : null;
+        const problem: ProblemHint = {
+          slug: m.slug,
+          title: t?.context?.problem?.title ?? t?.title ?? null,
+          frontendId: t?.context?.problem?.frontendId ?? t?.frontendId ?? null,
+          questionId: m.questionId,
+        };
         const pid = m.type === "submit" ? m.submissionId : m.interpretId;
         await this.enqueue("submission.captured", {
           sessionId,
@@ -645,8 +644,8 @@ export class Controller {
       const sid = pending.sessionId;
       await this.enqueue("submission.result", {
         sessionId: sid,
-        problem: pending?.problem ?? problem,
-        kind: pending?.kind ?? m.kind,
+        problem: pending.problem,
+        kind: pending.kind,
         platformSubmissionId: m.id,
         verdict: m.result.verdict,
         statusCode: m.result.statusCode,
@@ -664,7 +663,7 @@ export class Controller {
         const sub = s.submissions.find((x) => x.platformId === m.id);
         const tests = { totalCorrect: m.result.totalCorrect, totalTestcases: m.result.totalTestcases };
         if (sub) Object.assign(sub, { verdict: m.result.verdict }, tests);
-        else s.submissions.push({ platformId: m.id, kind: pending?.kind ?? m.kind, verdict: m.result.verdict, submittedAt: now, lang: m.result.lang, hasCode: false, ...tests });
+        else s.submissions.push({ platformId: m.id, kind: pending.kind, verdict: m.result.verdict, submittedAt: now, lang: m.result.lang, hasCode: false, ...tests });
         s.updatedAt = now;
         sessions[s.id] = s;
         await this.deps.local.set({ sessions });

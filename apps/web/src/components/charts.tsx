@@ -16,11 +16,11 @@ const tooltipStyle = {
   cursor: { fill: "var(--surface-2)", stroke: "var(--border-strong)" },
 };
 
-export function ChartFrame({ title, children, height = 180, note }: { title: string; children: React.ReactElement; height?: number; note?: string }) {
+function ChartFrame({ title, children, note }: { title: string; children: React.ReactElement; note?: string }) {
   return (
     <figure className="min-w-0">
       <figcaption className="mb-2 text-xs font-medium text-muted">{title}</figcaption>
-      <div style={{ height }}>
+      <div style={{ height: 180 }}>
         <ResponsiveContainer width="100%" height="100%">
           {children}
         </ResponsiveContainer>
@@ -32,12 +32,10 @@ export function ChartFrame({ title, children, height = 180, note }: { title: str
 
 type Row = Record<string, string | number | null>;
 
-export function LineSeries({ title, data, x, series, height, yDomain, yTicks, yFormat, note, yWidth }: {
+export function LineSeries({ title, data, series, yDomain, yTicks, yFormat, note, yWidth }: {
   title: string;
   data: Row[];
-  x: string;
   series: { key: string; name: string; color: string }[];
-  height?: number;
   yDomain?: [number, number];
   yTicks?: number[];
   yFormat?: (v: number) => string;
@@ -45,10 +43,10 @@ export function LineSeries({ title, data, x, series, height, yDomain, yTicks, yF
   yWidth?: number;
 }) {
   return (
-    <ChartFrame title={title} height={height} note={note}>
+    <ChartFrame title={title} note={note}>
       <LineChart data={data} margin={{ top: 6, right: 8, left: -12, bottom: 0 }}>
         {grid}
-        <XAxis dataKey={x} {...axis} />
+        <XAxis dataKey="label" {...axis} />
         <YAxis {...axis} domain={yDomain} ticks={yTicks} tickFormatter={yFormat} allowDecimals={false} width={yWidth ?? 60} />
         <Tooltip {...tooltipStyle} formatter={(v) => (yFormat && typeof v === "number" ? yFormat(v) : (v as string))} />
         {series.length > 1 ? <Legend wrapperStyle={{ fontSize: 11, color: "var(--fg-muted)" }} iconType="plainline" /> : null}
@@ -60,21 +58,18 @@ export function LineSeries({ title, data, x, series, height, yDomain, yTicks, yF
   );
 }
 
-export function BarSeries({ title, data, x, series, height, stacked, note }: {
+export function BarSeries({ title, data, series, stacked, note }: {
   title: string;
   data: Row[];
-  x: string;
   series: { key: string; name: string; color: string }[];
-  height?: number;
   stacked?: boolean;
   note?: string;
-  /** Per-bar color for single-series charts (e.g. outcome). */
 }) {
   return (
-    <ChartFrame title={title} height={height} note={note}>
+    <ChartFrame title={title} note={note}>
       <BarChart data={data} margin={{ top: 6, right: 8, left: -12, bottom: 0 }} barGap={2} barCategoryGap="20%">
         {grid}
-        <XAxis dataKey={x} {...axis} />
+        <XAxis dataKey="label" {...axis} />
         <YAxis {...axis} allowDecimals={false} />
         <Tooltip {...tooltipStyle} />
         {series.length > 1 ? <Legend wrapperStyle={{ fontSize: 11, color: "var(--fg-muted)" }} iconType="square" /> : null}
@@ -104,19 +99,18 @@ export function ProblemCharts({ data }: { data: { n: number; date: string; minut
   const rows = data.map((d) => ({ ...d, label: `#${d.n} ${d.date.slice(5)}` }));
   return (
     <div className="grid gap-6 sm:grid-cols-2">
-      <LineSeries title="Solve time per session (min)" data={rows} x="label" series={[{ key: "minutes", name: "Minutes", color: "var(--series-1)" }]} />
-      <BarSeries title="Submissions per session" data={rows} x="label" series={[{ key: "submissions", name: "Submissions", color: "var(--series-1)" }]} />
+      <LineSeries title="Solve time per session (min)" data={rows} series={[{ key: "minutes", name: "Minutes", color: "var(--series-1)" }]} />
+      <BarSeries title="Submissions per session" data={rows} series={[{ key: "submissions", name: "Submissions", color: "var(--series-1)" }]} />
       <LineSeries
         title="Confidence"
         data={rows}
-        x="label"
         series={[{ key: "confidence", name: "Confidence", color: "var(--series-1)" }]}
         yDomain={[1, 5]}
         yTicks={[1, 2, 3, 4, 5]}
         yFormat={(v) => CONF_LABEL[v] ?? String(v)}
         yWidth={84}
       />
-      <BarSeries title="Review interval chosen (days)" data={rows} x="label" series={[{ key: "interval", name: "Days until next review", color: "var(--series-1)" }]} />
+      <BarSeries title="Review interval chosen (days)" data={rows} series={[{ key: "interval", name: "Days until next review", color: "var(--series-1)" }]} />
     </div>
   );
 }

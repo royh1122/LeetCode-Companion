@@ -1,32 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_PLAN_SETTINGS, addDays, type PlanSettings } from "@lcc/shared";
 import { planDay, type DayBudget, type DueReview, type PlanDayInput } from "../src";
+import { MON, input as base } from "./helpers";
 
-const MON = "2026-11-09";
 const SAT = addDays(MON, 5);
 
-/** Queue problems 1..40 cost 14 min (new); review problems ≥ 100 cost 7 unless listed. */
-const costs = new Map<number, number>();
-const cost = (pid: number) => costs.get(pid) ?? (pid >= 100 ? 7 : 14);
+/** Queue problems 1..40 cost 14 min (new); review problems ≥ 100 cost 7, unless `except` says otherwise. */
+const costWith =
+  (except: Record<number, number> = {}) =>
+  (pid: number) =>
+    except[pid] ?? (pid >= 100 ? 7 : 14);
+const cost = costWith();
 
 function budget(over: Partial<DayBudget> = {}): DayBudget {
   return { minutes: 90, light: false, minNew: 1, usedMinutes: 0, newBookedToday: 0, weekRemaining: 25, cost, ...over };
 }
-function input(over: Partial<PlanDayInput> = {}, settings: PlanSettings = DEFAULT_PLAN_SETTINGS): PlanDayInput {
-  return {
-    today: MON,
-    plan: { status: "active", startDate: MON, settings },
-    isSkipped: false,
-    allocated: { newQuestions: false, srs: false },
-    queue: Array.from({ length: 40 }, (_, i) => ({ problemId: i + 1 })),
-    practicedProblemIds: new Set(),
-    openAssignments: [],
-    weekReviewAssigned: new Set(),
-    cohort: [],
-    dueReviews: [],
-    budget: budget(),
-    ...over,
-  };
+function input(over: Partial<PlanDayInput> = {}, settings?: PlanSettings): PlanDayInput {
+  return base({ budget: budget(), ...over }, settings);
 }
 const due = (pid: number, overdue = 0, lastOutcome: DueReview["lastOutcome"] = "independent"): DueReview => ({
   problemId: pid,
@@ -73,15 +63,10 @@ describe("planDay with a time budget", () => {
   });
 
   it("skips a review that doesn't fit and tries the next; never auto-picks one longer than the day", () => {
-    costs.set(100, 80).set(101, 95);
-    try {
-      const r = planDay(input({ dueReviews: [due(101, 3), due(100, 2), due(102, 1)], budget: budget({ minNew: 0 }) }));
-      // 101 (95 min) is longer than the whole 90-minute day; 100 (80) fits; 102 (7) still fits (87).
-      expect(r.createSrs).toEqual([100, 102]);
-      expect(r.createNew).toEqual([]);
-    } finally {
-      costs.clear();
-    }
+    const r = planDay(input({ dueReviews: [due(101, 3), due(100, 2), due(102, 1)], budget: budget({ minNew: 0, cost: costWith({ 100: 80, 101: 95 }) }) }));
+    // 101 (95 min) is longer than the whole 90-minute day; 100 (80) fits; 102 (7) still fits (87).
+    expect(r.createSrs).toEqual([100, 102]);
+    expect(r.createNew).toEqual([]);
   });
 
   it("a 0-minute day picks only mandatory reviews", () => {
@@ -94,17 +79,12 @@ describe("planDay with a time budget", () => {
 
   it("mandatory reviews are always placed and use up the budget", () => {
     const cohort = Array.from({ length: 12 }, (_, i) => ({ problemId: 200 + i, completedDate: MON }));
-    costs.set(100, 7);
-    for (let i = 0; i < 12; i++) costs.set(200 + i, 9); // 12 × 9 = 108 of 120
-    try {
-      const r = planDay(input({ today: SAT, cohort, dueReviews: [due(100), due(101)], budget: budget({ minutes: 120 }) }));
-      expect(r.createWeekendReview).toHaveLength(12);
-      // 108 used; one 7-minute review fits (115), the second doesn't (122). No new on Saturday (quota 0).
-      expect(r.createSrs).toEqual([100]);
-      expect(r.createNew).toEqual([]);
-    } finally {
-      costs.clear();
-    }
+    // The cohort costs 12 × 9 = 108 of 120.
+    const r = planDay(input({ today: SAT, cohort, dueReviews: [due(100), due(101)], budget: budget({ minutes: 120, cost: (pid) => (pid >= 200 ? 9 : 7) }) }));
+    expect(r.createWeekendReview).toHaveLength(12);
+    // 108 used; one 7-minute review fits (115), the second doesn't (122). No new on Saturday (quota 0).
+    expect(r.createSrs).toEqual([100]);
+    expect(r.createNew).toEqual([]);
   });
 
   it("light day in minutes: reviews still fit, no floor", () => {
@@ -153,15 +133,10 @@ describe("planDay with a time budget", () => {
   });
 
   it("keeps queue order for new questions and the overlap policy", () => {
-    costs.set(2, 60);
-    try {
-      const r = planDay(input({ practicedProblemIds: new Set([1]), budget: budget({ minutes: 50, minNew: 0 }) }));
-      // 1 is practised (skipped); 2 costs 60 and doesn't fit → stop, don't jump ahead to 3.
-      expect(r.skipPracticedQueue).toEqual([1]);
-      expect(r.createNew).toEqual([]);
-    } finally {
-      costs.clear();
-    }
+    const r = planDay(input({ practicedProblemIds: new Set([1]), budget: budget({ minutes: 50, minNew: 0, cost: costWith({ 2: 60 }) }) }));
+    // 1 is practised (skipped); 2 costs 60 and doesn't fit → stop, don't jump ahead to 3.
+    expect(r.skipPracticedQueue).toEqual([1]);
+    expect(r.createNew).toEqual([]);
   });
 
   it("is idempotent once both parts ran", () => {

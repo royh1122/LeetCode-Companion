@@ -12,35 +12,9 @@ import path from "node:path";
 
 const ROOT = path.resolve(__dirname, "..");
 const WIN = path.join(ROOT, "scripts", "windows");
+/** Tracked in git: the extension's PNG icons in one .ico. Rebuild it if those icons change. */
 const ICON = path.join(WIN, "leetcode-companion.ico");
 const NAMES = { start: "LeetCode Companion", stop: "Stop LeetCode Companion" };
-
-/** Build a .ico that embeds the extension's PNG icons (supported since Windows Vista). */
-function writeIcon() {
-  const pngs = [16, 32, 48, 128].map((s) => ({ size: s, data: fs.readFileSync(path.join(ROOT, "apps/extension/static/icons", `${s}.png`)) }));
-  const header = Buffer.alloc(6);
-  header.writeUInt16LE(0, 0);
-  header.writeUInt16LE(1, 2); // type: icon
-  header.writeUInt16LE(pngs.length, 4);
-  const dir = Buffer.alloc(16 * pngs.length);
-  let offset = header.length + dir.length;
-  pngs.forEach((p, i) => {
-    const o = i * 16;
-    dir.writeUInt8(p.size >= 256 ? 0 : p.size, o);
-    dir.writeUInt8(p.size >= 256 ? 0 : p.size, o + 1);
-    dir.writeUInt8(0, o + 2); // palette
-    dir.writeUInt8(0, o + 3);
-    dir.writeUInt16LE(1, o + 4); // planes
-    dir.writeUInt16LE(32, o + 6); // bpp
-    dir.writeUInt32LE(p.data.length, o + 8);
-    dir.writeUInt32LE(offset, o + 12);
-    offset += p.data.length;
-  });
-  const ico = Buffer.concat([header, dir, ...pngs.map((p) => p.data)]);
-  // The .ico is tracked in git: rewrite it only when the icons changed, so it doesn't show as modified.
-  if (fs.existsSync(ICON) && fs.readFileSync(ICON).equals(ico)) return;
-  fs.writeFileSync(ICON, ico);
-}
 
 function ps(script: string): string {
   return execFileSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script], { encoding: "utf8" }).trim();
@@ -57,7 +31,6 @@ function main() {
   const folders = ps("[Environment]::GetFolderPath('Desktop'); [Environment]::GetFolderPath('Programs')").split(/\r?\n/).filter(Boolean);
   // Taskbar pins are separate copies of the shortcut; update them only if they already exist.
   const pinned = path.join(process.env.APPDATA ?? "", "Microsoft", "Internet Explorer", "Quick Launch", "User Pinned", "TaskBar");
-  if (!remove) writeIcon();
   for (const folder of [...folders, pinned]) {
     for (const [kind, name] of Object.entries(NAMES)) {
       const lnk = path.join(folder, `${name}.lnk`);

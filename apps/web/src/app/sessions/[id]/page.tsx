@@ -10,7 +10,7 @@ import { DeleteSessionButton, EditSessionForm } from "@/components/problem-actio
 import { LinkSubmission, ManualSubmissionForm, ReflectionForm, Reveal, SessionControls, SessionTimer, SubmissionList } from "@/components/session";
 import { Badge, Card, CardHeader, buttonVariants } from "@/components/ui";
 import { db } from "@/lib/server";
-import { formatDateTime, relativeTime } from "@/lib/utils";
+import { editSessionProps, formatDateTime, relativeTime } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Practice session" };
@@ -258,19 +258,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
               <Link href={`/problems/${p.slug}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
                 View full history
               </Link>
-              <EditSessionForm
-                id={s.id}
-                notes={s.notes ?? ""}
-                struggles={s.struggles ?? ""}
-                mistakes={s.mistakes ?? ""}
-                takeaway={s.takeaway ?? ""}
-                timeComplexity={s.timeComplexity ?? ""}
-                spaceComplexity={s.spaceComplexity ?? ""}
-                durationMin={s.durationOverrideMs != null ? Math.round(s.durationOverrideMs / 60_000) : null}
-                outcome={s.outcome}
-                hintsUsed={s.hintsUsed}
-                difficultyRating={s.difficultyRating}
-              />
+              <EditSessionForm {...editSessionProps(s)} />
               <span className="ml-auto">
                 <DeleteSessionButton id={s.id} submissionCount={s.submissions.length} redirectToProblem />
               </span>

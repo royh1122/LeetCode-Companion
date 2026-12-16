@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { addDays, weekdayOf, type Outcome } from "@lcc/shared";
+import { addDays, weekdayOf } from "@lcc/shared";
 import {
   createPlan,
   finishSession,
@@ -15,20 +15,11 @@ import {
   setMeta,
   startSession,
 } from "../src";
-import { at, freshDb, TZ } from "./helpers";
+import { at, freshDb, solveAll, TZ } from "./helpers";
 
 const MON = "2026-11-09";
 const LAST_SAT = addDays(MON, -9); // 2026-10-31, a Saturday
 const isWeekend = (d: string) => weekdayOf(d) === 0 || weekdayOf(d) === 6;
-
-function solveAll(db: ReturnType<typeof freshDb>, items: { assignment: { id: number }; problem: { id: number } }[], date: string, outcome: Outcome = "independent") {
-  let minute = 0;
-  for (const it of items) {
-    const { session } = startSession(db, { problemId: it.problem.id, assignmentId: it.assignment.id, origin: "dashboard", startedAt: at(date, 10, minute) }, at(date, 10, minute));
-    finishSession(db, session.id, { outcome, hintsUsed: false }, at(date, 10, minute + 5));
-    minute += 6;
-  }
-}
 
 function reviewStateOf(db: ReturnType<typeof freshDb>, problemId: number) {
   return db.select().from(schema.reviewState).where(eq(schema.reviewState.problemId, problemId)).get()!;

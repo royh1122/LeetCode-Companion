@@ -41,9 +41,9 @@ const date = z.string().refine(isLocalDate, "Invalid date");
 export async function startPractice(input: { assignmentId?: number | null; problemId: number }) {
   return wrap(() => {
     const d = db();
-    const { session, resumed } = core.startSession(d, { problemId: input.problemId, assignmentId: input.assignmentId ?? null, origin: "dashboard" });
+    const { session } = core.startSession(d, { problemId: input.problemId, assignmentId: input.assignmentId ?? null, origin: "dashboard" });
     const p = core.getProblemById(d, session.problemId)!;
-    return { sessionId: session.id, resumed, url: `${problemUrl(p.slug)}#lcc-session=${session.id}` };
+    return { sessionId: session.id, url: `${problemUrl(p.slug)}#lcc-session=${session.id}` };
   });
 }
 
@@ -82,7 +82,7 @@ export async function saveSessionNotes(
     const p = z.object(sessionText).partial().parse(patch);
     const conflicts = core.updateSessionNotes(db(), id, p, notesBase.parse(base));
     if (conflicts) return { ok: false as const, error: "Changed somewhere else", conflicts: conflicts as Record<string, string> };
-    return { ok: true as const, savedAt: Date.now() };
+    return { ok: true as const };
   } catch (e) {
     return { ok: false as const, error: e instanceof Error ? e.message : String(e) };
   }
@@ -95,8 +95,7 @@ export async function revealInSession(id: string, what: "hints" | "notes" | "cod
 export async function finishSessionAction(id: string, reflection: unknown, endedAt?: number | null) {
   return wrap(() => {
     const r = reflectionSchema.parse(reflection);
-    const s = core.finishSession(db(), id, r, endedAt ?? Date.now());
-    return { nextReviewDate: s.nextReviewDate };
+    core.finishSession(db(), id, r, endedAt ?? Date.now());
   });
 }
 
@@ -187,7 +186,7 @@ export async function saveProblemNotes(problemId: number, patch: Record<string, 
   try {
     const conflicts = core.saveNotes(db(), problemId, patch, notesBase.parse(base));
     if (conflicts) return { ok: false as const, error: "Changed somewhere else", conflicts: conflicts as Record<string, string> };
-    return { ok: true as const, savedAt: Date.now() };
+    return { ok: true as const };
   } catch (e) {
     return { ok: false as const, error: e instanceof Error ? e.message : String(e) };
   }

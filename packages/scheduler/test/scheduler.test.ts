@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_MASTERY_SETTINGS, DEFAULT_PLAN_SETTINGS, DEFAULT_SRS_SETTINGS, addDays, weekdayOf, type Outcome, type PlanSettings } from "@lcc/shared";
 import { awaitingWeekendReview, catchUpReviews, computeMastery, computeNextReview, cumulativeNewShare, dayNewShare, forecast, newQuestionPull, planDay, rankDueReviews, weekendReviewTarget, weeklyNewTarget, type PlanDayInput } from "../src";
+import { MON, input } from "./helpers";
 
-const MON = "2026-11-09";
 
 describe("dates sanity", () => {
   it("2026-11-09 is a Monday", () => expect(weekdayOf(MON)).toBe(1));
@@ -87,22 +87,6 @@ describe("computeMastery", () => {
     expect(computeMastery([], null, today, cfg).state).toBe("not_started");
   });
 });
-
-function input(over: Partial<PlanDayInput> = {}, settings: PlanSettings = DEFAULT_PLAN_SETTINGS): PlanDayInput {
-  return {
-    today: MON,
-    plan: { status: "active", startDate: MON, settings },
-    isSkipped: false,
-    allocated: { newQuestions: false, srs: false },
-    queue: Array.from({ length: 40 }, (_, i) => ({ problemId: i + 1 })),
-    practicedProblemIds: new Set(),
-    openAssignments: [],
-    weekReviewAssigned: new Set(),
-    cohort: [],
-    dueReviews: [],
-    ...over,
-  };
-}
 
 describe("planDay", () => {
   it("allocates 5 new questions on a weekday", () => {
@@ -298,8 +282,7 @@ describe("weekly target", () => {
     expect(pull({ cumShare: 20, weekAssignedBefore: 15, ownToday: 1 })).toBe(4);
   });
 
-  it("planDay: without week info it behaves exactly as before", () => {
-    expect(planDay(input()).createNew).toEqual([1, 2, 3, 4, 5]);
+  it("planDay: the week's cumulative share caps the day (Tuesday, 8 of 10 already assigned)", () => {
     expect(planDay(input({ week: { cumShare: 10, assignedBefore: 8, ownToday: 0 }, today: addDays(MON, 1) })).createNew).toEqual([1, 2]);
   });
 

@@ -6,7 +6,7 @@ import { isLeetCodeUrl } from "../src/lib/controller";
 import { hasBuiltInAccess } from "../src/lib/dashboard-url";
 import { interpret, isInterceptedMessage, studyPlanFromNextData } from "../src/lib/intercept";
 import { pageTitle } from "../src/lib/page-info";
-import { setup } from "./helpers";
+import { drain, setup } from "./helpers";
 import * as F from "./fixtures";
 
 describe("problem identification", () => {
@@ -229,7 +229,7 @@ describe("Controller", () => {
     await env.ctl.onIntercepted(1, interpret("POST", "https://leetcode.com/problems/two-sum/submit/", F.SUBMIT_BODY, { submission_id: 222 })!);
     await env.ctl.finish(sessionId!, { outcome: "independent", hintsUsed: false });
     // Captures kick off background syncs; drain until everything has reached the server.
-    for (let i = 0; i < 10 && ((await env.local.get<unknown[]>("queue")) ?? []).length; i++) await env.ctl.flush();
+    await drain(env);
     const sub = (pid: string, verdict: string) => ({ id: Number(pid), verdict, kind: "submit" as const, submittedAt: 0, platformSubmissionId: pid });
     // Server still has the session, but one submission was deleted there and the other got its verdict.
     env.state.serverSessions[sessionId!] = { id: sessionId!, status: "completed", outcome: "independent", endedAt: env.now(), activeMs: 0, submissions: [sub("222", "Accepted")] } as ExtensionSessionState;
@@ -262,7 +262,7 @@ describe("Controller", () => {
     // A refresh of the same problem keeps it quiet.
     expect(await env.ctl.onPage(1, { slug: "two-sum" })).toMatchObject({ mode: "ignored" });
     // Once synced, the server reports the session and reconcile refreshes the stale "first time" info.
-    for (let i = 0; i < 10 && ((await env.local.get<unknown[]>("queue")) ?? []).length; i++) await env.ctl.flush();
+    await drain(env);
     env.state.serverSessions[sessionId!] = { id: sessionId!, status: "completed", outcome: "independent", endedAt: env.now(), activeMs: 0, submissions: [] } as ExtensionSessionState;
     env.state.contextOverride = { problem: { id: 1, slug: "two-sum", title: "Two Sum", frontendId: "1", difficulty: "Easy", patterns: [], mastery: "improving", sessionCount: 1, lastPracticedAt: env.now(), nextReviewDate: "2026-11-16" } } as Partial<ExtensionContext>;
     env.advance(1_000);
@@ -280,33 +280,21 @@ describe("Controller", () => {
     await env.ctl.onPage(1, { slug: "two-sum" });
     const { sessionId } = await env.ctl.startSession(1);
     await env.ctl.setNotes(sessionId!, { notes: "hash map" });
-    for (let i = 0; i < 10 && ((await env.local.get<unknown[]>("queue")) ?? []).length; i++) await env.ctl.flush();
+    await drain(env);
     const first = env.sent.filter((e) => e.type === "session.notes").at(-1)!.payload;
     expect(first).toEqual({ sessionId, notes: "hash map", base: { notes: "" } });
     await env.ctl.setNotes(sessionId!, { timeComplexity: "O(n)" });
     await env.ctl.setNotes(sessionId!, { spaceComplexity: "O(n)" });
-    for (let i = 0; i < 10 && ((await env.local.get<unknown[]>("queue")) ?? []).length; i++) await env.ctl.flush();
+    await drain(env);
     // Coalesced into one event carrying the fields edited since the last one was sent. The notes
     // were not touched again, so they are not sent again (the dashboard may have newer ones).
     const last = env.sent.filter((e) => e.type === "session.notes").at(-1)!.payload;
     expect(last).toMatchObject({ sessionId, timeComplexity: "O(n)", spaceComplexity: "O(n)", base: { spaceComplexity: "" } });
     expect(last).not.toHaveProperty("notes");
     await env.ctl.finish(sessionId!, { outcome: "independent", hintsUsed: false, spaceComplexity: "O(1)" });
-    for (let i = 0; i < 10 && ((await env.local.get<unknown[]>("queue")) ?? []).length; i++) await env.ctl.flush();
+    await drain(env);
     expect(env.sent.find((e) => e.type === "session.finish")!.payload.reflection).toMatchObject({ spaceComplexity: "O(1)" });
     expect((await env.ctl.panelState(1)).recentlyFinished).toMatchObject({ timeComplexity: "O(n)", spaceComplexity: "O(1)" });
-  });
-
-  it("does not attribute submissions for a different problem, or when no session is bound", async () => {
-    const env = setup();
-    await env.ctl.setConfig({ token: "t" });
-    await env.ctl.onPage(1, { slug: "two-sum" });
-    await env.ctl.startSession(1);
-    await env.ctl.onIntercepted(1, interpret("POST", "https://leetcode.com/problems/3sum/submit/", F.SUBMIT_BODY, { submission_id: 9 })!);
-    await env.ctl.onPage(2, { slug: "add-two-numbers" });
-    await env.ctl.onIntercepted(2, interpret("POST", "https://leetcode.com/problems/add-two-numbers/submit/", F.SUBMIT_BODY, { submission_id: 10 })!);
-    await env.ctl.flush();
-    for (const c of env.sent.filter((e) => e.type === "submission.captured")) expect(c.payload.sessionId).toBeNull();
   });
 
   it("queues offline, survives a service-worker restart, then syncs in order exactly once", async () => {
@@ -359,13 +347,13 @@ describe("Controller", () => {
     expect(acts.length).toBeGreaterThan(0);
     expect(acts[acts.length - 1]!.payload.activeMs).toBeLessThanOrEqual(120_000);
     // A paused tab left open keeps sending heartbeats but must not keep reporting activity.
-    for (let i = 0; i < 10 && ((await env.local.get<unknown[]>("queue")) ?? []).length; i++) await env.ctl.flush();
+    await drain(env);
     const before = env.sent.filter((e) => e.type === "session.activity").length;
     for (let i = 0; i < 20; i++) {
       env.advance(15_000);
       await env.ctl.onHeartbeat(1, { visible: true, focused: true, lastInputAt: env.now(), captureReady: true });
     }
-    for (let i = 0; i < 10 && ((await env.local.get<unknown[]>("queue")) ?? []).length; i++) await env.ctl.flush();
+    await drain(env);
     expect(env.sent.filter((e) => e.type === "session.activity")).toHaveLength(before);
   });
 
@@ -374,7 +362,7 @@ describe("Controller", () => {
     await env.ctl.setConfig({ token: "t" });
     await env.ctl.onPage(1, { slug: "two-sum" });
     const { sessionId } = await env.ctl.startSession(1);
-    for (let i = 0; i < 10 && ((await env.local.get<unknown[]>("queue")) ?? []).length; i++) await env.ctl.flush();
+    await drain(env);
     env.state.poison = "session.notes";
     await env.ctl.setNotes(sessionId!, { notes: "the server chokes on this" });
     await env.ctl.onPage(2, { slug: "3sum" });
@@ -382,6 +370,8 @@ describe("Controller", () => {
     await env.ctl.finish(sessionId!, { outcome: "independent", hintsUsed: false });
     for (let i = 0; i < 20 && ((await env.local.get<unknown[]>("queue")) ?? []).length; i++) await env.ctl.flush();
     expect(env.sent.map((e) => e.type)).toEqual(["session.start", "submission.captured"]);
+    // Tab 2 has no session: its submission is captured but not attributed to tab 1's session.
+    expect(env.sent[1]!.payload.sessionId).toBeNull();
     const panel = await env.ctl.panelState(1);
     expect(panel.failed.map((f) => f.event.type)).toEqual(["session.notes", "session.activity", "session.finish"]);
     // Held payloads stay in the worker until retry.
@@ -389,7 +379,7 @@ describe("Controller", () => {
     expect(panel.retryable).toBe(3);
     env.state.poison = null;
     expect(await env.ctl.retryFailed()).toBe(3);
-    for (let i = 0; i < 10 && ((await env.local.get<unknown[]>("queue")) ?? []).length; i++) await env.ctl.flush();
+    await drain(env);
     expect(env.sent.slice(2)).toMatchObject([
       { type: "session.notes", payload: { sessionId, notes: "the server chokes on this" } },
       { type: "session.activity", payload: { sessionId } },
@@ -402,7 +392,7 @@ describe("Controller", () => {
     const second = await env.ctl.startSession(1);
     for (let i = 0; i < 12; i++) await env.ctl.flush();
     env.state.online = true;
-    for (let i = 0; i < 10 && ((await env.local.get<unknown[]>("queue")) ?? []).length; i++) await env.ctl.flush();
+    await drain(env);
     expect(env.sent.filter((e) => e.type === "session.start").map((e) => e.payload.sessionId)).toContain(second.sessionId);
   });
 
@@ -427,7 +417,7 @@ describe("Controller", () => {
 
     env.state.poison = null;
     expect(await env.ctl.retryFailed()).toBe(4);
-    for (let i = 0; i < 10 && ((await env.local.get<unknown[]>("queue")) ?? []).length; i++) await env.ctl.flush();
+    await drain(env);
     expect(env.sent).toMatchObject([
       { type: "session.start", payload: { sessionId } },
       { type: "session.notes", payload: { sessionId, notes: "an offline draft" } },
@@ -457,7 +447,7 @@ describe("Controller", () => {
     expect((await env.ctl.panelState(1)).recentlyFinished?.id).toBe(sessionId);
 
     env.state.broken = false;
-    for (let i = 0; i < 10 && ((await env.local.get<unknown[]>("queue")) ?? []).length; i++) await env.ctl.flush();
+    await drain(env);
     const types = env.sent.map((e) => e.type);
     expect(types[0]).toBe("session.start");
     expect(types).toEqual(expect.arrayContaining(["submission.captured", "session.notes", "session.finish"]));
@@ -471,7 +461,7 @@ describe("Controller", () => {
     await env.ctl.setConfig({ token: "t" });
     await env.ctl.onPage(1, { slug: "two-sum" });
     const { sessionId } = await env.ctl.startSession(1);
-    for (let i = 0; i < 10 && ((await env.local.get<unknown[]>("queue")) ?? []).length; i++) await env.ctl.flush();
+    await drain(env);
     // The dashboard is stopped and something else now answers there, with 404 for every path.
     env.state.notOurs = true;
     await env.ctl.reconcile();
@@ -481,7 +471,7 @@ describe("Controller", () => {
     await env.ctl.reconcile();
     expect(await env.ctl.panelState(1)).toMatchObject({ session: { id: sessionId }, failed: [], queueLength: 1 });
     env.state.notOurs = false;
-    for (let i = 0; i < 10 && ((await env.local.get<unknown[]>("queue")) ?? []).length; i++) await env.ctl.flush();
+    await drain(env);
     expect(env.sent.find((e) => e.type === "session.notes")!.payload.notes).toBe("kept");
   });
 
@@ -490,13 +480,13 @@ describe("Controller", () => {
     await env.ctl.setConfig({ token: "t" });
     await env.ctl.onPage(1, { slug: "two-sum" });
     const { sessionId } = await env.ctl.startSession(1);
-    for (let i = 0; i < 10 && ((await env.local.get<unknown[]>("queue")) ?? []).length; i++) await env.ctl.flush();
+    await drain(env);
     env.state.serverSessions[sessionId!] = { id: sessionId!, status: "in_progress", outcome: null, endedAt: null, activeMs: 0, notes: "typed in the dashboard", timeComplexity: null, spaceComplexity: null, submissions: [] };
     await env.ctl.reconcile();
     expect((await env.ctl.panelState(1)).session).toMatchObject({ notes: "typed in the dashboard" });
     // Only the complexity is edited in the panel: the event must not carry the notes at all.
     await env.ctl.setNotes(sessionId!, { timeComplexity: "O(n)" });
-    for (let i = 0; i < 10 && ((await env.local.get<unknown[]>("queue")) ?? []).length; i++) await env.ctl.flush();
+    await drain(env);
     expect(env.sent.filter((e) => e.type === "session.notes").at(-1)!.payload).toEqual({ sessionId, timeComplexity: "O(n)", base: { timeComplexity: "" } });
     // While an edit of ours is still waiting to be sent, the dashboard's copy must not replace it.
     env.state.online = false;
@@ -540,9 +530,6 @@ describe("Controller", () => {
 });
 
 describe("milestone F: extension robustness", () => {
-  const drain = async (env: ReturnType<typeof setup>) => {
-    for (let i = 0; i < 10 && ((await env.local.get<unknown[]>("queue")) ?? []).length; i++) await env.ctl.flush();
-  };
   const plan = () => interpret("POST", "https://leetcode.com/graphql/", F.STUDY_PLAN_REQUEST, F.STUDY_PLAN_RESPONSE)!;
 
   it("F1/F4: a tab that leaves LeetCode is unbound, and closed or departed tabs drop their study plan", async () => {

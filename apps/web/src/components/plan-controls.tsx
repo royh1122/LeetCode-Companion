@@ -57,7 +57,6 @@ export function SkipTodayButton({ planId, today, skipped }: { planId: number; to
 export function DoMoreToday({ remaining, behind, lightens }: { remaining: number; behind: number; lightens: string | null }) {
   const { pending, run, error } = useAction();
   const [n, setN] = useState(1);
-  if (remaining <= 0) return <span className="text-xs text-muted">This week&apos;s target is reached.</span>;
   const max = Math.min(remaining, 10);
   const count = Math.min(n, max);
   const made = Math.min(count, behind);
@@ -151,45 +150,14 @@ export function DayModeControls({
 }) {
   const { pending, run, error } = useAction();
   const set = (m: Parameters<typeof setDayModeAction>[2]) => run(() => setDayModeAction(planId, date, m));
+  let opts: number[];
   if (budget) {
     // 0, 15, 30 … below the day's budget, plus the current value if it's off that grid.
-    const opts = Array.from({ length: Math.ceil(budget.base / 15) }, (_, i) => i * 15).filter((k) => k < budget.base);
+    opts = Array.from({ length: Math.ceil(budget.base / 15) }, (_, i) => i * 15).filter((k) => k < budget.base);
     if (budget.lightMinutes != null && !opts.includes(budget.lightMinutes)) opts.push(budget.lightMinutes);
     opts.sort((a, b) => a - b);
-    return (
-      <span className="flex items-center gap-1">
-        {mode !== "normal" ? (
-          <Button size="sm" variant="ghost" disabled={pending} onClick={() => set({ mode: "normal" })} title="Back to a normal day">
-            <Undo2 /> Normal
-          </Button>
-        ) : null}
-        {opts.length ? (
-          <Select
-            aria-label={`Light day on ${date}`}
-            title="Light day: fewer minutes. Reviews and new questions fit within them; no minimum of new questions."
-            className="h-7 w-auto px-1.5 text-xs"
-            disabled={pending}
-            value={mode === "light" && budget.lightMinutes != null ? String(budget.lightMinutes) : ""}
-            onChange={(e) => (e.target.value === "" ? undefined : set({ mode: "light_minutes", minutes: Number(e.target.value) }))}
-          >
-            {mode !== "light" ? <option value="">Light…</option> : null}
-            {opts.map((k) => (
-              <option key={k} value={k}>
-                Light: {k} min
-              </option>
-            ))}
-          </Select>
-        ) : null}
-        {mode !== "skip" && quota > 0 ? (
-          <Button size="sm" variant="ghost" disabled={pending} onClick={() => set({ mode: "skip" })} title="Skip this day's new questions. Your place in the queue is kept.">
-            <CalendarOff /> Skip
-          </Button>
-        ) : null}
-        {error ? <span className="text-[11px] text-bad">{error}</span> : null}
-      </span>
-    );
-  }
-  const lightOptions = Array.from({ length: Math.max(0, quota) }, (_, i) => i); // 0 … quota-1
+  } else opts = Array.from({ length: Math.max(0, quota) }, (_, i) => i); // 0 … quota-1
+  const current = mode !== "light" ? "" : budget ? (budget.lightMinutes != null ? String(budget.lightMinutes) : "") : String(lightNew ?? 0);
   return (
     <span className="flex items-center gap-1">
       {mode !== "normal" ? (
@@ -197,25 +165,35 @@ export function DayModeControls({
           <Undo2 /> Normal
         </Button>
       ) : null}
-      {lightOptions.length ? (
+      {opts.length ? (
         <Select
           aria-label={`Light day on ${date}`}
-          title="Light day: fewer new questions and no automatic reviews. Due reviews stay due."
+          title={budget ? "Light day: fewer minutes. Reviews and new questions fit within them; no minimum of new questions." : "Light day: fewer new questions and no automatic reviews. Due reviews stay due."}
           className="h-7 w-auto px-1.5 text-xs"
           disabled={pending}
-          value={mode === "light" ? String(lightNew ?? 0) : ""}
-          onChange={(e) => (e.target.value === "" ? undefined : set({ mode: "light", newQuota: Number(e.target.value) }))}
+          value={current}
+          onChange={(e) => {
+            if (e.target.value === "") return;
+            const k = Number(e.target.value);
+            set(budget ? { mode: "light_minutes", minutes: k } : { mode: "light", newQuota: k });
+          }}
         >
           {mode !== "light" ? <option value="">Light…</option> : null}
-          {lightOptions.map((k) => (
+          {opts.map((k) => (
             <option key={k} value={k}>
-              Light: {k} new
+              Light: {k} {budget ? "min" : "new"}
             </option>
           ))}
         </Select>
       ) : null}
-      {mode !== "skip" ? (
-        <Button size="sm" variant="ghost" disabled={pending} onClick={() => set({ mode: "skip" })} title="Skip this day. Your place in the queue is kept.">
+      {mode !== "skip" && (!budget || quota > 0) ? (
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={pending}
+          onClick={() => set({ mode: "skip" })}
+          title={budget ? "Skip this day's new questions. Your place in the queue is kept." : "Skip this day. Your place in the queue is kept."}
+        >
           <CalendarOff /> Skip
         </Button>
       ) : null}

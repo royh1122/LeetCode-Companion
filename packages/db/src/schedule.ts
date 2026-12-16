@@ -110,19 +110,12 @@ function weekReviewAssignedFor(db: Db, weekStart: LocalDate): Set<number> {
   );
 }
 
-/** This week's cohort: new questions completed from Monday up to `until` (exclusive unless `inclusive`), in completion order. */
-function weekCohort(db: Db, today: LocalDate, opts: { inclusive?: boolean } = {}) {
+/** New questions completed from `from` up to `until` (exclusive), in completion order: a week's cohort. */
+function completedNewBetween(db: Db, from: LocalDate, until: LocalDate) {
   return db
     .select({ problemId: assignments.problemId, completedDate: assignments.completedDate })
     .from(assignments)
-    .where(
-      and(
-        eq(assignments.type, "new"),
-        eq(assignments.status, "completed"),
-        gte(assignments.completedDate, startOfWeek(today)),
-        opts.inclusive ? lte(assignments.completedDate, today) : lt(assignments.completedDate, today),
-      ),
-    )
+    .where(and(eq(assignments.type, "new"), eq(assignments.status, "completed"), gte(assignments.completedDate, from), lt(assignments.completedDate, until)))
     .orderBy(asc(assignments.completedAt))
     .all()
     .map((r) => ({ problemId: r.problemId, completedDate: r.completedDate! }));
@@ -131,21 +124,7 @@ function weekCohort(db: Db, today: LocalDate, opts: { inclusive?: boolean } = {}
 /** Last week's cohort (all new questions completed that week) and its weekend reviews, for catch-up. */
 function lastWeekCohort(db: Db, today: LocalDate): LastWeekCohort {
   const weekStart = addDays(startOfWeek(today), -7);
-  const cohort = db
-    .select({ problemId: assignments.problemId, completedDate: assignments.completedDate })
-    .from(assignments)
-    .where(
-      and(
-        eq(assignments.type, "new"),
-        eq(assignments.status, "completed"),
-        gte(assignments.completedDate, weekStart),
-        lt(assignments.completedDate, startOfWeek(today)),
-      ),
-    )
-    .orderBy(asc(assignments.completedAt))
-    .all()
-    .map((r) => ({ problemId: r.problemId, completedDate: r.completedDate! }));
-  return { weekStart, cohort, reviewAssigned: weekReviewAssignedFor(db, weekStart) };
+  return { weekStart, cohort: completedNewBetween(db, weekStart, startOfWeek(today)), reviewAssigned: weekReviewAssignedFor(db, weekStart) };
 }
 
 /** Today's time-budget inputs for `planDay` (the plan has a time budget). */
@@ -195,7 +174,7 @@ export function ensureSchedule(db: Db, now = Date.now()): { changed: boolean; to
     const day = tx.select().from(planDays).where(and(eq(planDays.planId, plan.id), eq(planDays.date, today))).get();
     const weekStart = startOfWeek(today);
     const weekReviewAssigned = weekReviewAssignedFor(tx, weekStart);
-    const cohort = weekCohort(tx, today);
+    const cohort = completedNewBetween(tx, startOfWeek(today), today); // Monday to yesterday
     const adj = dayAdjustments(tx, plan);
     const counts = weekNewCounts(tx, plan.id, today);
     const result = planDay({
@@ -590,7 +569,7 @@ export function getReviewQueue(db: Db, now = Date.now()) {
   // Same rule as the daily picks (weak results aren't held); questions finished today count too.
   const waits =
     plan && plan.status === "active"
-      ? awaitingWeekendReview(plan.settings, today, weekCohort(db, today, { inclusive: true }), weekReviewAssignedFor(db, startOfWeek(today)), weakProblemIds(due))
+      ? awaitingWeekendReview(plan.settings, today, completedNewBetween(db, startOfWeek(today), addDays(today, 1)) /* Monday to today */, weekReviewAssignedFor(db, startOfWeek(today)), weakProblemIds(due))
       : new Set<number>();
   const early = due
     .filter((d) => d.nextDueDate > today && d.nextDueDate <= addDays(today, EARLY_REVIEW_DAYS))

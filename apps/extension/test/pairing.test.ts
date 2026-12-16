@@ -3,7 +3,7 @@ import { pairWithDashboard } from "../src/lib/api";
 import { isLoopbackUrl, normalizeDashboardUrl, splitPairingInput } from "../src/lib/dashboard-url";
 import { deviceNameFromUserAgent } from "../src/lib/device-name";
 import { interpret } from "../src/lib/intercept";
-import { setup } from "./helpers";
+import { drain, setup } from "./helpers";
 import * as F from "./fixtures";
 
 describe("dashboard address", () => {
@@ -87,7 +87,7 @@ describe("re-pairing", () => {
     await env.ctl.setConfig({ serverUrl: "http://127.0.0.1:4317/", token: "new", deviceId: "d2" });
     expect(((await env.local.get<unknown[]>("queue")) ?? []).length).toBe(queued);
     env.state.online = true;
-    for (let i = 0; i < 10 && ((await env.local.get<unknown[]>("queue")) ?? []).length; i++) await env.ctl.flush();
+    await drain(env);
     expect(env.sent.some((e) => e.type === "submission.captured")).toBe(true);
     expect((await env.ctl.getConfig()).token).toBe("new");
   });
