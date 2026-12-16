@@ -155,7 +155,7 @@ export function GeneralSettingsForm({ settings, timeZones }: { settings: AppSett
                 <Input id="mx" type="number" min={7} max={3650} value={s.srs.maxIntervalDays} onChange={(e) => setS({ ...s, srs: { ...s.srs, maxIntervalDays: num(e.target.value) } })} />
               </div>
             </div>
-            <p className="text-[11px] text-subtle">Each solve multiplies the gap to the next review (7 → 14 → 28 … days). A failure starts it over; your history stays.</p>
+            <p className="text-[11px] text-subtle">Each on-time independent solve multiplies the gap to the next review (7 → 14 → 28 … days). Struggling shortens it, and a failure or needing hints starts it over; your history stays.</p>
           </fieldset>
 
           <fieldset className="grid grid-cols-1 gap-2 sm:grid-cols-3">

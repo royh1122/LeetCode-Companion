@@ -340,8 +340,11 @@ async function copyWithFeedback(btn: HTMLButtonElement, text: () => Promise<stri
   btn.dataset.label = label;
   let shown: string;
   try {
-    await navigator.clipboard.writeText(await text());
-    shown = `Copied ✓${note}`;
+    const t = await text();
+    if (t.trim()) {
+      await navigator.clipboard.writeText(t);
+      shown = `Copied ✓${note}`;
+    } else shown = "Nothing to copy";
   } catch {
     shown = "Copy failed";
   }

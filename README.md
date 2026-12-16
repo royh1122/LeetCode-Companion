@@ -163,7 +163,7 @@ After the first list, the dashboard asks four plain questions on one page:
 3. **Review the week's questions together at the weekend?** Yes adds a weekly review on the weekend days you don't study (Sunday if you study both); No means each question just comes back when it's due.
 4. **Question order:** one topic at a time (the list's own order) or mixed topics (spread apart).
 
-A summary line shows what that adds up to. Everything can be changed later under **Settings → Study plan**, including what the setup doesn't ask: how many spaced reviews a day at most (5, or 3 on weekly review days), how lists that share questions are handled, and light or skipped days ahead.
+A summary line shows what that adds up to. Everything can be changed later under **Settings → Study plan**, including what the setup doesn't ask: how many spaced reviews a day at most (5, or 3 on weekly review days) and how lists that share questions are handled. Light or skipped days ahead are set on **Study plan → Next 14 days**.
 
 Today then shows a short **Getting started** checklist (list, plan, first question, extension), and on a day without new questions it says why and when the next ones come. **Start one now** gets you going early: it counts toward this week while the weekly target has room, otherwise toward the next study day, which then has one fewer.
 

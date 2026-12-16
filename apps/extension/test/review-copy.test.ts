@@ -49,6 +49,7 @@ describe("Copy for review text", () => {
     const text = reviewText({ problem, code: { code: 's = "```"', lang: "golang", kind: "run", verdict: "Accepted" } });
     expect(text).toContain("Result: Accepted (last Run)");
     expect(text).toContain('````go\ns = "```"\n````');
+    expect(reviewText({ problem, code: { code: "a\n````\nb", lang: "python3", kind: "run", verdict: null } })).toContain("`````python\na\n````\nb\n`````");
   });
 });
 
@@ -69,6 +70,10 @@ describe("last code kept for Copy for review", () => {
     // A Run afterwards replaces it.
     await env.ctl.onIntercepted(1, interpret("POST", "https://leetcode.com/problems/two-sum/interpret_solution/", F.RUN_BODY, F.RUN_RESPONSE)!);
     expect(await env.ctl.lastCode(sessionId!)).toMatchObject({ kind: "run", code: "pass" });
+
+    // A Run captured without code clears it, so the older code isn't copied as the latest.
+    await env.ctl.onIntercepted(1, interpret("POST", "https://leetcode.com/problems/two-sum/interpret_solution/", "{}", F.RUN_RESPONSE)!);
+    expect(await env.ctl.lastCode(sessionId!)).toBeNull();
   });
 
   it("forgets the code of a finished session when the next one captures code", async () => {

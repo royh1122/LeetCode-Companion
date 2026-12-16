@@ -798,7 +798,7 @@ export function hasEligibleQueue(db: Db, plan: ParsedPlan): boolean {
  * already moved onto it from earlier days, which take its slots too). null = nothing to start.
  */
 export const STARTED_EARLY = "Started early";
-const QUEUE_EMPTY_MESSAGE = "You've been through all the questions in your lists. Import another list, then add it to your plan under Study plan → List order.";
+const QUEUE_EMPTY_MESSAGE = "You've been through all the questions in your lists. Import another list, then add it to your plan under Settings → Study plan → List order.";
 
 export function startOneTarget(db: Db, plan: ParsedPlan, today: LocalDate): LocalDate | null {
   if (getWeekNewStatus(db, plan, today).remaining > 0) return today;

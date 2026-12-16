@@ -437,7 +437,7 @@ export function PlanSettingsForm({
           })}
         </ol>
         <p className="text-xs text-subtle">
-          New questions come from the lists in this order; a question in several lists comes once. <strong className="font-medium">Mix topics</strong> shuffles a list&apos;s upcoming questions so the order doesn&apos;t give the technique away; <strong className="font-medium">Original order</strong> keeps one topic at a time.
+          New questions come from the lists in this order; a question in several lists comes once. Excluding a list later doesn&apos;t remove questions already in the queue. <strong className="font-medium">Mix topics</strong> shuffles a list&apos;s upcoming questions so the order doesn&apos;t give the technique away; <strong className="font-medium">Original order</strong> keeps one topic at a time.
         </p>
       </fieldset>
 

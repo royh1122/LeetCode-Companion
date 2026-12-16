@@ -33,7 +33,8 @@ export function reviewText(x: ReviewInput): string {
     const result = resultLine(c);
     if (result) parts[0] += `\n${result}`;
     const lang = c.lang ?? "";
-    const fence = c.code.includes("```") ? "````" : "```";
+    // Longer than any run of backticks in the code, so the block can't close early.
+    const fence = "`".repeat(Math.max(3, ...(c.code.match(/`+/g) ?? []).map((r) => r.length + 1)));
     parts.push(`Code${lang ? ` (${lang})` : ""}:\n${fence}${FENCE[lang] ?? lang}\n${c.code.replace(/\s+$/, "")}\n${fence}`);
   }
   if (x.notes?.trim()) parts.push(`My notes:\n${x.notes.trim()}`);

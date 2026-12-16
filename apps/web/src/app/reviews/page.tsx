@@ -41,7 +41,7 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
                   <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted">
                     {showPatterns && r.problem.patterns[0] ? <span>{r.problem.patterns[0]} ·</span> : null}
                     {r.daysOverdue ? <Badge tone="warn">{r.daysOverdue}d overdue</Badge> : <Badge tone="neutral">due today</Badge>}
-                    {r.openAssignment ? <Badge tone="info">On today&apos;s list</Badge> : null}
+                    {r.openAssignment ? <Badge tone="info">{r.openAssignment.scheduledDate <= q.today ? "On today's list" : `Scheduled ${formatLocalDate(r.openAssignment.scheduledDate)}`}</Badge> : null}
                     {!r.openAssignment && r.waitsForWeekend ? <Badge tone="outline">In this week&apos;s weekly review</Badge> : null}
                   </div>
                 </div>

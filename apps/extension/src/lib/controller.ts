@@ -626,14 +626,14 @@ export class Controller {
           bound.updatedAt = now;
           sessions[bound.id] = bound;
           await this.deps.local.set({ sessions });
-          if (m.code) {
-            // One entry per open session, so the stored code stays small.
-            const kept = (await this.deps.local.get<Record<string, LastCode>>("lastCode")) ?? {};
-            const lastCode: Record<string, LastCode> = {};
-            for (const [id, c] of Object.entries(kept)) if (sessions[id]?.status === "in_progress" || sessions[id]?.status === "paused") lastCode[id] = c;
-            lastCode[bound.id] = { platformId: pid, kind: m.type, lang: m.lang, code: m.code };
-            await this.deps.local.set({ lastCode });
-          }
+          // One entry per open session, so the stored code stays small. An attempt captured
+          // without code clears the entry, so an older attempt's code isn't copied as the latest.
+          const kept = (await this.deps.local.get<Record<string, LastCode>>("lastCode")) ?? {};
+          const lastCode: Record<string, LastCode> = {};
+          for (const [id, c] of Object.entries(kept)) if (sessions[id]?.status === "in_progress" || sessions[id]?.status === "paused") lastCode[id] = c;
+          if (m.code) lastCode[bound.id] = { platformId: pid, kind: m.type, lang: m.lang, code: m.code };
+          else delete lastCode[bound.id];
+          await this.deps.local.set({ lastCode });
         }
         void this.flush();
         return;
